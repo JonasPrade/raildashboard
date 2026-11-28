@@ -4,8 +4,7 @@
 
 This file applies to the entire repository. Read it before making any substantial change.
 
--  **Default language:** English. Write code, comments, documentation, commit messages, and PR descriptions in English. UI strings displayed to end users are in German.
--  **Commit messages must always be in English** — no exceptions, even if the conversation is in German.
+-  **Default language:** English. Write code, comments, documentation, commit messages, and PR descriptions in English — commit messages without exception, even if the conversation is in German. UI strings displayed to end users are in German.
 - **Steuerung läuft über das GitHub-Projects-Board**, nicht über `roadmap.md` — siehe `docs/github-projects.md`. Neue Arbeit entsteht als Issue im Board. `docs/roadmap.md` ist nur noch Lese-Übersicht (referenziert Issue-Codes, keine Issue-Nummern) und wird bei Phasenabschluss nachgezogen; beim Bearbeiten direkt editieren, aber keine Steuerungs-Semantik mehr hineinlegen. Do NOT implement features unless explicitly asked to implement them.
 - Never attempt roadmap items explicitly marked as **human task** — skip them entirely.
 - When updating documentation, update ALL documentation layers (README, AGENT.md, roadmap.md, frontend docs, etc.) — not just a single file. Look also at the section ## Keep documentation in this file
@@ -37,7 +36,7 @@ Features are documented in two layers:
 **Order of work:**
 1. Feature file is written/updated first.
 2. Code is written only after the feature file exists.
-3. When the feature is done, mark it `[x]` in the roadmap.
+3. Status lives in the GitHub-Projects board; `docs/roadmap.md` is only updated when a phase is completed.
 
 ## Manuelle Tests & Release-Gate
 
@@ -50,14 +49,15 @@ Manuelle Verifikation läuft über das **GitHub-Projects-Board**, nicht mehr üb
 
 ### Release Gate
 
-Ein Tag `vX.Y.Z` wird erst gesetzt, wenn im Board **kein** Issue mehr im Status `Needs User Test` steht, dessen Änderung schon auf `master` liegt. Milestones werden nicht genutzt (seit 2026-10-26); `make release-check` ist damit entfallen.
+Ein Tag `vX.Y.Z` wird erst gesetzt, wenn im Board **kein** Issue mehr im Status `Needs User Test` steht, dessen Änderung schon auf `master` liegt. Milestones werden nicht genutzt.
 
 ## Release & Deploy (dispatch per commit SHA)
 
-Deployment wird **von Hand per Knopf** ausgelöst (Actions → deploy → Run workflow, SHA leer =
-aktueller Stand von `master`, Rollback = frühere SHA). Der Vertrag steht in `DEPLOY.md`, die
-Begründungen und Ausnahmen in `docs/workflow.md`, die Handschritte in
-`docs/uebergabe-deploy.md`. Kein Agent startet einen Deploy ohne ausdrückliche Freigabe.
+Produktion läuft auf dem Contabo-Host `vmd92747`. Deployment wird **von Hand per Knopf**
+ausgelöst (Actions → deploy → Run workflow, SHA leer = aktueller Stand von `master`, Rollback =
+frühere SHA); Prod zieht Images, baut nie. Der Vertrag steht in `DEPLOY.md`, die Begründungen
+und Ausnahmen in `docs/workflow.md`, die Handschritte in `docs/uebergabe-deploy.md` — vor jeder
+Änderung am Deploy-Ablauf zuerst lesen. Kein Agent startet einen Deploy ohne ausdrückliche Freigabe.
 
 - Jeder Push auf `master` fährt `make test` und baut danach die vier Images
   (`backend`, `frontend`, `db`, `graphhopper`), getaggt mit der Commit-SHA (+ `latest`).
@@ -69,16 +69,28 @@ Begründungen und Ausnahmen in `docs/workflow.md`, die Handschritte in
 
 Konventionen für den Agenten:
 - **`make test` ist die Prüfung**, lokal wie in der CI; die Workflows haben keine eigenen
-  Prüfschritte. `make test-local` ist nur die schnelle Schleife.
+  Prüfschritte. Neue Prüfstufen kommen in `docker-bake.hcl`. `make test-local` ist nur die
+  schnelle Schleife.
 - **Lokal nur gezielt testen**: die betroffenen pytest-/Vitest-Dateien oder `make test-local`.
   Das volle `make test` fährt die CI auf dem PR und nach dem Merge; lokal nur, um einen roten
   CI-Lauf nachzustellen. Test- und Build-Ausgaben in eine Datei umleiten und nur das Ende
   lesen, rote CI-Logs nur als Ausschnitt (`docs/workflow.md`, „Beim Arbeiten“).
 - **Build und Run trennen**: In `compose.yaml` stehen ausschließlich
   `image: ghcr.io/jonasprade/raildashboard-<svc>:${IMAGE_TAG}`-Referenzen — nie `build:`.
-  Lokale Build-Blöcke gehören in `compose.override.yaml`.
+  Lokale Build-Blöcke gehören in `compose.override.yaml`. Kein `0.0.0.0`-Port: der Host-nginx
+  erreicht das Frontend über `127.0.0.1:5000`.
 - **`/healthz` ist das Deploy-Tor**; neue harte Abhängigkeiten dort mit abdecken.
-- Migrationen rückwärtskompatibel (Expand/Contract), sonst trägt der Rollback nicht.
+- Migrationen rückwärtskompatibel (Expand/Contract), sonst trägt der Rollback nicht. Der
+  Entrypoint überspringt die Migration bei einer DB, die weiter ist als der Code
+  (`apps/backend/scripts/db_ahead.py`).
+- **Skripte unter `apps/backend/scripts/` starten im Runtime-Image ohne Zusatz**
+  (`ENV PYTHONPATH=/app`): auf dem Server `cd /srv/raildashboard` +
+  `docker compose exec backend python scripts/<name>.py`, nie `make`. Die Stufe `scripts-check`
+  (`apps/backend/check_scripts.py`) lädt jedes Skript; es braucht den
+  `if __name__ == "__main__":`-Schutz. Regeln: `DEPLOY.md`, „Wartungsskripte im Container“.
+- Neue **Pflicht-Felder in `Settings`** (`core/config.py`) brauchen einen Default in
+  `apps/backend/tests/conftest.py` (`os.environ.setdefault(...)`), sonst bricht `make test`
+  auf einem sauberen Checkout ohne `.env`.
 - Neue Config immer in `.env.prod.example` dokumentieren, nie Secrets ins Repo/Image.
 - `requirements.txt` bleibt exakt (`==`) gepinnt; Bumps bewusst + Tests grün.
 - Bei Änderungen am Deploy-Ablauf `CHANGELOG.md`, `DEPLOY.md` und
@@ -86,22 +98,17 @@ Konventionen für den Agenten:
 
 ## Python Environment
 
-- Always use the project virtualenv: `apps/backend/.venv/bin/python` (Python 3.13)
-- Quick local run: `cd apps/backend && .venv/bin/python -m pytest` (or `make test-local`);
-  the full check as in CI is `make test` (docker)
-- Never use system Python or `python3.11` directly
+- Backend Python only via `apps/backend/.venv` (Python 3.13) or the Make targets — never system Python.
 
 ## How to approach tasks
 
 Before writing any code:
-1. **Read the relevant existing layer** (endpoint, CRUD function, component) — understand the pattern before adding to it.
-2. **New API route checklist:** router endpoint + Pydantic schema + CRUD function + test + `make gen-api` to sync the frontend client.
-3. **New frontend feature checklist:** component in `src/features/<name>/` + query/mutation hook in `queries.ts` + route in `router.tsx` if it's a page + it works at a 360 px viewport (shared breakpoints, layout tokens, `ResponsiveTable` — see `docs/features/feature-mobile-usability.md`).
-4. **Never add a dependency** without first checking whether an existing library already covers the need.
+1. **New API route:** use the `/new-api-route` skill (endpoint + schema + CRUD + test + `make gen-api`).
+2. **New frontend feature:** see `apps/frontend/CLAUDE.md`.
+3. **Never add a dependency** without first checking whether an existing library already covers the need.
 
 ## Where to find more information
 - Architecture & project structure: `docs/architecture.md`
-- Makefile commands: `Makefile`
 - Environment variables: `docs/environment.md`
 - Git workflow: `docs/git_workflow.md`
 - Testing: `docs/testing.md`
@@ -117,5 +124,5 @@ Before writing any code:
   - Update `apps/frontend/src/features/documentation/DocumentationPage.tsx` (the in-app docs) whenever the user-facing feature scope changes.
   - Project-wide architecture, data models, and the roadmap live in `docs/` (repo root).
   - Backend-specific implementation details live in `apps/backend/docs/`.
-  - **Update `docs/roadmap.md`** whenever a feature is completed (mark `[ ]` → `[x]`) or a new planned feature is added. Keep it in sync with the actual state of the codebase.
+  - **Update `docs/roadmap.md`** when a phase is completed (status itself lives in the GitHub-Projects board).
 
