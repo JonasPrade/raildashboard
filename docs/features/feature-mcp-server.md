@@ -338,6 +338,15 @@ Client-seitig (Claude Code, `.mcp.json`):
   Agenten-Änderungen nachvollziehbar und über die bestehende Revert-Funktion
   rücknehmbar bleiben.
 - Ein Key-Request kann keine Keys verwalten (siehe oben).
+- **Origin-Prüfung (bewusste Ausnahme).** Die MCP-Spezifikation (Revision
+  2026-07-28, Streamable HTTP) verlangt, dass ein Server den `Origin`-Header prüft
+  (Schutz vor DNS-Rebinding). Der Server schaltet die Prüfung des SDK ab
+  (`enable_dns_rebinding_protection=False` in `mcp/server.py`): `/mcp` nimmt nur
+  `Authorization: Bearer rdb_…` an (`mcp/auth.py`, kein Cookie, kein Basic), eine
+  Cross-Site- oder Rebinding-Anfrage trägt also keine Zugangsdaten und erreicht
+  nichts. Eine Allowlist bräuchte die Ursprünge aller Clients und schützte nichts
+  zusätzlich. Wiedervorlage: Sobald `/mcp` Cookie- oder Basic-Auth annimmt (oder
+  OAuth mit Browser-Sitzung), zuerst `allowed_hosts` und `allowed_origins` setzen.
 
 ## Tests
 

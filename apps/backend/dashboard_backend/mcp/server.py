@@ -104,8 +104,14 @@ class McpEndpoint:
             streamable_http_path=MCP_PATH,
             json_response=True,
             stateless_http=True,
-            # Only bearer keys are accepted (no cookies), so DNS rebinding gains
-            # an attacker nothing; the SDK default would reject every non-local Host.
+            # Deliberate exception to the Origin/Host check the MCP spec (2026-07-28,
+            # Streamable HTTP) asks for: /mcp accepts only ``Authorization: Bearer``
+            # (mcp/auth.py: no cookie, no Basic), so a cross-site or DNS-rebinding
+            # request carries no credentials and gains nothing. An allowlist would
+            # need the origins of every client and protect nothing. The SDK default
+            # would reject every non-local Host. Revisit before /mcp accepts cookie
+            # or Basic auth: set allowed_hosts/allowed_origins first
+            # (docs/features/feature-mcp-server.md, "Origin check").
             transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
         )
         async with server.session_manager.run():
