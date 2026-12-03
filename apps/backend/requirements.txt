@@ -21,7 +21,10 @@ redis==6.4.0
 pdfplumber==0.11.9
 python-multipart==0.0.34
 python-magic==0.4.27
-mistralai==2.4.2
+mistralai==2.10.1
 pymupdf==1.27.2.3
 openai==3.58.0
 mcp==2.3.0
+# Transitive (mcp, mistralai), pinned for CVE-2026-114603 / CVE-2026-126360:
+# ReDoS in the W3C trace-context parser; the MCP server parses `_meta.traceparent`.
+opentelemetry-api==1.45.2
