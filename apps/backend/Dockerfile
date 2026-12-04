@@ -9,7 +9,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1: builder – install Python dependencies into /venv
 # ---------------------------------------------------------------------------
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 
 # A hanging package mirror once held a CI run until its 30-minute timeout:
 # retry failed downloads and give up on a stalled connection after 60 s.
@@ -47,7 +47,7 @@ RUN python -m pytest --ignore=tests/db_related_tests -q -p no:warnings
 # ---------------------------------------------------------------------------
 # Stage 2: runtime – lean image that only contains the app and the venv
 # ---------------------------------------------------------------------------
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 # A hanging package mirror once held a CI run until its 30-minute timeout:
 # retry failed downloads and give up on a stalled connection after 60 s.
