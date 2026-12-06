@@ -238,3 +238,50 @@ def test_calculate_route_rejects_rail_with_other_class(client, create_user, rout
             headers=basic_auth_header("planner", "secret123"),
         )
         assert response.status_code == 422, networks
+
+
+# ---------------------------------------------------------------------------
+# Input limits  POST /routes/calculate
+# ---------------------------------------------------------------------------
+
+def test_calculate_route_rejects_unknown_options(client, create_user, routing_stub):
+    create_user("planner", "secret123", UserRole.editor)
+    headers = basic_auth_header("planner", "secret123")
+
+    response = client.post(
+        "/api/v1/routes/calculate",
+        json={**CALCULATE_PAYLOAD, "options": {"algorithm": "alternative_route"}},
+        headers=headers,
+    )
+    assert response.status_code == 422
+    assert routing_stub.calls == 0
+
+
+def test_calculate_route_accepts_allowed_options(client, create_user, routing_stub):
+    create_user("planner", "secret123", UserRole.editor)
+    headers = basic_auth_header("planner", "secret123")
+    routing_stub.next_response = {"paths": []}
+
+    response = client.post(
+        "/api/v1/routes/calculate",
+        json={**CALCULATE_PAYLOAD, "options": {"instructions": False}},
+        headers=headers,
+    )
+    assert response.status_code == 422  # passes validation, stub returns no path
+    assert "routing service returned no paths" in response.json()["detail"]
+
+
+def test_calculate_route_rejects_too_many_waypoints(client, create_user, routing_stub):
+    from dashboard_backend.schemas.routes import MAX_ROUTE_WAYPOINTS
+
+    create_user("planner", "secret123", UserRole.editor)
+    headers = basic_auth_header("planner", "secret123")
+    waypoints = [{"lat": 51.0 + i * 0.001, "lon": 7.0} for i in range(MAX_ROUTE_WAYPOINTS + 1)]
+
+    response = client.post(
+        "/api/v1/routes/calculate",
+        json={**CALCULATE_PAYLOAD, "waypoints": waypoints},
+        headers=headers,
+    )
+    assert response.status_code == 422
+    assert routing_stub.calls == 0
