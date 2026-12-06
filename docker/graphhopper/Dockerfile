@@ -7,7 +7,7 @@ FROM node:20-slim AS node
 # Statically linked (musl): the runtime stage copies the binary on its own.
 FROM busybox:1.38.0-musl AS busybox
 
-FROM maven:3-eclipse-temurin-17 AS builder
+FROM maven:3-eclipse-temurin-27 AS builder
 
 # No apt in the stages `make test` builds: archive.ubuntu.com was slow enough from
 # GitHub's runners to hold two runs (#372, #373) at the 30-minute job limit. The
