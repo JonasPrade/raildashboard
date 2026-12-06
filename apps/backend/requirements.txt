@@ -15,7 +15,7 @@ pytest-dotenv==0.5.2
 httpx==0.29.0
 pandas==3.1.2
 shapely==2.1.2
-uvicorn==0.54.0
+uvicorn==0.55.0
 celery[redis]==5.6.3
 redis==8.2.0
 pdfplumber==0.11.9
