@@ -1,3 +1,5 @@
+> **Abgelöst:** `ci.yml` läuft wieder auf `ubuntu-latest`. Diese Datei ist nur noch Archiv; der Runner kann auf dem Host entfernt werden (Runner-Dienst stoppen, in den Repo-Einstellungen unter Actions → Runners löschen).
+
 # CI-Runner auf Hetzner (Self-hosted)
 
 Der Job `Prüfung` in `ci.yml` läuft auf dem Self-hosted Runner auf dem Hetzner-Dev-Server
