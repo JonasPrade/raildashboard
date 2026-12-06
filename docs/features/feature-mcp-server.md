@@ -103,7 +103,10 @@ konfigurierbaren Headern (Claude Code) funktionieren schon vorher.
 - Löschen von Projekten oder anderen Stammdaten über MCP (einzelne Geometrie-Features
   schon, siehe `edit_project_geometry`; Projekttexte und Medienberichte seit
   2026-10-31 — Inhalte mit Änderungsprotokoll bzw. Importeinträge, keine Stammdaten).
-- MCP-*Resources* und *Prompts* — die erste Ausbaustufe bietet nur *Tools*.
+- MCP-*Resources* und *Prompts* — die erste Ausbaustufe bietet nur *Tools*. Ausnahme
+  (2026-12-06, Bestätigung offen): `ui://`-Ressourcen der MCP-Erweiterung *Apps* für
+  Ansichten in Claude Web/Desktop, siehe `feature-mcp-app-geometrie.md` (W1). Daten-Resources
+  bleiben ausgeschlossen.
 - Pro-Key-Ratelimits (nur `last_used_at`-Tracking, siehe Sicherheit).
 
 ## Datenmodell
@@ -198,7 +201,7 @@ Nach den Backend-Änderungen `make gen-api` laufen lassen.
 
 ## MCP-Server
 
-- **Bibliothek**: offizielles Python-SDK `mcp` (aktuell `2.2.0`, Python ≥ 3.10,
+- **Bibliothek**: offizielles Python-SDK `mcp` (aktuell `2.3.0`, Python ≥ 3.10,
   Backend läuft auf 3.13), exakt gepinnt in `requirements.txt` wie alle anderen
   Abhängigkeiten. Es deckt Streamable HTTP ab; die konkrete ASGI-Mount-API ist
   bei der Umsetzung gegen die v2-Doku zu prüfen (v1-Beispiele aus dem Netz
@@ -688,6 +691,15 @@ Code; ob claude.ai das Feld auswertet, ist nicht dokumentiert).
       `compose.override.yaml` ebenso.
 - [ ] Nach dem nächsten Deploy liefert `list_skills` in claude.ai die markierten Skills
       (`fulda-runde`, `vib-import`, `infraplan-import`).
+
+## Ansichten über MCP Apps (2026-12-06)
+
+Die Erweiterung *Apps* (`io.modelcontextprotocol/ui`, im SDK `mcp.server.apps`) lässt ein Tool
+eine HTML-Ansicht mitbringen, die Claude Web und Desktop im Chat anzeigen (Claude Code nicht).
+Erste Ansicht: **Geometrie-Prüfung** (`show_geometry_review`, Karte und Befunde, Vorschlag mit
+„Übernehmen“/„Verwerfen“). Konzept, Tools, Vorschlagsspeicher und Tests:
+`docs/features/feature-mcp-app-geometrie.md`. Nutzbar in claude.ai erst mit OAuth (siehe
+[Abgrenzung zu Authentik/OAuth](#abgrenzung-zu-authentikoauth)).
 
 ## Umsetzung
 
