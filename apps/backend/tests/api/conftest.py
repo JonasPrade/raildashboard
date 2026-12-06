@@ -28,6 +28,7 @@ from dashboard_backend.models.associations.project_to_project_group import (
     ProjectToProjectGroup,
 )
 from dashboard_backend.models.associations.finve_to_project import FinveToProject
+from dashboard_backend.models.geometry_proposal import GeometryProposal
 from dashboard_backend.models.guides import GuideSectionOverride
 from dashboard_backend.models.haushalt.budget_titel_entry import BudgetTitelEntry
 from dashboard_backend.models.haushalt.haushalt_titel import HaushaltTitel
@@ -201,6 +202,7 @@ TABLES = [
     ConditionReport.__table__,  # Zustandsbericht (must precede its values)
     ConditionAssetClass.__table__,
     ConditionValue.__table__,
+    GeometryProposal.__table__,  # must follow project + users + api_keys; MCP App Geometrie-Prüfung
 ]
 
 

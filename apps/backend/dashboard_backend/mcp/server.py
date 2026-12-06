@@ -22,6 +22,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from dashboard_backend.mcp.auth import McpAuthMiddleware
 from dashboard_backend.mcp.context import RouteServiceProvider, SessionProvider
 from dashboard_backend.mcp.tools import register_all
+from dashboard_backend.mcp.tools.geometry_review import build_apps
 
 MCP_PATH = "/mcp"
 
@@ -74,13 +75,17 @@ INSTRUCTIONS = (
     "get_project_geometry ansehen. Datenpflege über viele Projekte: "
     "list_data_gaps (fehlende Daten) und check_geometry (auffällige Geometrien) "
     "statt jedes Projekt einzeln abzurufen. "
+    "Geometrie auf einer Karte prüfen (Claude Web/Desktop) mit show_geometry_review; "
+    "Korrekturen dort mit geometry_propose vorschlagen — geschrieben wird erst, wenn der "
+    "Mensch in der Ansicht „Übernehmen“ klickt. "
     "Für mehrstufige Abläufe (z. B. Importe) zuerst list_skills aufrufen und die "
     "passende Anleitung mit get_skill laden; sie passt immer zu den laufenden Tools."
 )
 
 
 def build_server() -> MCPServer:
-    server = MCPServer(name="raildashboard", instructions=INSTRUCTIONS)
+    # MCP Apps (ui:// views) as an extension; a fresh instance per server, like the server.
+    server = MCPServer(name="raildashboard", instructions=INSTRUCTIONS, extensions=[build_apps()])
     register_all(server)
     return server
 

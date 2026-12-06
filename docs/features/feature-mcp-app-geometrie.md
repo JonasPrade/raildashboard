@@ -90,6 +90,10 @@ mit derselben Logik aus. Rückgabe: `proposal_id`, `expires_at`, Vorschlags-GeoJ
   gefunden oder abgelaufen“), damit sich IDs nicht erraten lassen.
 - **Einmalig.** Übernehmen löscht den Vorschlag in derselben Transaktion; ein zweiter
   Klick schreibt nichts.
+- Die `proposal_id` steht nur im `structuredContent`, nicht im Text: Das Modell soll den
+  Vorschlag nicht selbst übernehmen.
+- Übernehmen sperrt die Projektzeile (`SELECT … FOR UPDATE`), bevor der Hash verglichen
+  wird; zwei Vorschläge auf derselben Grundlage können so nicht beide schreiben.
 - Das Recht `project.edit` wird beim Übernehmen erneut geprüft (der Key kann inzwischen
   eingeschränkt sein). Nur-Lese-Keys können weder vorschlagen noch übernehmen.
 - Geschrieben wird über `_write_geometry` (`mcp/tools/geometry.py`) mit

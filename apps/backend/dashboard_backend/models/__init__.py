@@ -19,3 +19,4 @@ from .guides import GuideSectionOverride  # noqa: F401
 from .api_keys import ApiKey  # noqa: F401
 from .routine_job_run import RoutineJobRun  # noqa: F401
 from .assignment_dismissal import AssignmentDismissal  # noqa: F401
+from .geometry_proposal import GeometryProposal  # noqa: F401
