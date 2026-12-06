@@ -297,6 +297,15 @@ def client(db_session):
     return TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def reset_login_throttle():
+    from dashboard_backend.core import login_throttle
+
+    login_throttle.reset()
+    yield
+    login_throttle.reset()
+
+
 @pytest.fixture()
 def create_user(db_session):
     def _create_user(username: str, password: str, role: UserRole) -> User:
