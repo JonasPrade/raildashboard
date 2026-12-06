@@ -104,7 +104,7 @@ konfigurierbaren Headern (Claude Code) funktionieren schon vorher.
   schon, siehe `edit_project_geometry`; Projekttexte und Medienberichte seit
   2026-10-31 — Inhalte mit Änderungsprotokoll bzw. Importeinträge, keine Stammdaten).
 - MCP-*Resources* und *Prompts* — die erste Ausbaustufe bietet nur *Tools*. Ausnahme
-  (2026-12-06, Bestätigung offen): `ui://`-Ressourcen der MCP-Erweiterung *Apps* für
+  (entschieden 2026-12-06, EK-2026-528): `ui://`-Ressourcen der MCP-Erweiterung *Apps* für
   Ansichten in Claude Web/Desktop, siehe `feature-mcp-app-geometrie.md` (W1). Daten-Resources
   bleiben ausgeschlossen.
 - Pro-Key-Ratelimits (nur `last_used_at`-Tracking, siehe Sicherheit).

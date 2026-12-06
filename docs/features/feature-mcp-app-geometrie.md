@@ -144,15 +144,15 @@ kurze Zusammenfassung.
 - Befundliste rechts (auf schmalen Fenstern darunter), Klick hebt den Befund in der Karte
   hervor.
 - Hell/dunkel nach `hostContext.theme`. Farben stehen als kleine Kopie der Tokens im
-  `<style>` der App (siehe W4 unten); ein Vitest vergleicht sie mit `tokens.css`.
+  `<style>` der App (W4 unten); ein Vitest vergleicht sie mit `tokens.css`.
 - Texte auf Deutsch.
 
 ## Entscheidungen (Widerspruchs-Check 2026-12-06)
 
-Vom Agenten nach der Empfehlung umgesetzt, **Bestätigung durch den Nutzer steht aus**
-(Entscheidungskarten EK-2026-528 bis EK-2026-532 im Vault, je W-Punkt eine in dieser Reihenfolge):
+Vom Nutzer am 2026-12-06 entschieden, jeweils wie empfohlen (Entscheidungskarten
+EK-2026-528 bis EK-2026-532 im Vault, je W-Punkt eine in dieser Reihenfolge):
 
-| # | Widerspruch | Umsetzung (Empfehlung) |
+| # | Widerspruch | Entscheidung |
 |---|---|---|
 | W1 | `feature-mcp-server.md` schließt MCP-Resources aus (Out of scope; Skills-Entscheidung W2 „Ausschluss bleibt“) | Ausnahme nur für `ui://`-Ressourcen von Apps; Daten-Resources bleiben ausgeschlossen |
 | W2 | Server zustandslos mit 2 Uvicorn-Workern; ein Vorschlag im Speicher eines Prozesses wäre im anderen unbekannt | Vorschläge in der Datenbank (neue Tabelle, Migration nur additiv) statt im Prozess oder in Redis |
