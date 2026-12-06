@@ -56,6 +56,8 @@ target "frontend-check" {
   inherits   = ["_pruefung"]
   context    = "apps/frontend"
   target     = "check"
+  # The MCP App HTML is tested by src/mcpApps/geometryReview.test.ts (see the check stage)
+  contexts   = { mcp_apps = "apps/backend/dashboard_backend/mcp/apps" }
   cache-from = cache_from("frontend", "check", false)
   cache-to   = cache_to("frontend", "check")
 }

@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geometrie-Prüfung</title>
+<style>
+/* === IDT TOKENS BEGIN ===
+   Copied from apps/frontend/src/shared/theme/tokens.css (same names, same values).
+   apps/frontend/src/mcpApps/geometryReview.test.ts compares every declaration in
+   the two rules below with tokens.css. Do not invent values here. */
+:root, [data-theme="light"] {
+  --idt-paper: #fff6f0;
+  --idt-ink: #00373c;
+  --idt-cyan: #00dcfa;
+  --idt-violet: #6e50fa;
+  --idt-gray: #585857;
+  --idt-paper-2: #fbede6;
+  --idt-line: #e2d3cb;
+  --idt-line-strong: #c9b6ac;
+  --idt-ink-50: #6e9097;
+  --idt-violet-soft: #e8e3ff;
+  --idt-yellow-soft: #fffddb;
+  --idt-success: #1f8a5b;
+  --idt-warning: #e8a100;
+  --idt-danger: #d64545;
+  --idt-chart-1: #6e50fa;
+  --idt-chart-3: #00373c;
+  --idt-chart-4: #3a6068;
+}
+[data-theme="dark"] {
+  --idt-violet-soft: #1d485d;
+  --idt-yellow-soft: #2b594b;
+  --idt-success: #4fbf8b;
+  --idt-danger: #f08585;
+  --idt-chart-1: #ad9bff;
+  --idt-chart-3: #fff6f0;
+  --idt-chart-4: #8fb4bc;
+  --surface: #00373c;
+  --surface-alt: #002a2e;
+  --text-strong: #fff6f0;
+  --text-muted: #8fb4bc;
+  --text-on-accent: #00373c;
+  --border: #295659;
+  --border-strong: #4c7072;
+  --accent-primary: #ad9bff;
+  --focus-ring: #ad9bff;
+}
+/* === IDT TOKENS END === */
+
+/* App aliases. Origin colours (map and legend):
+   routing_existing = ink (chart-3, paper in dark), routing_construction = warning,
+   routing_proposed = cyan, manual = violet (chart-1), upload = chart-4 (gray-teal),
+   unknown = ink-50 (gray). Current geometry in a proposal = line-strong (gray),
+   proposal = accent, gaps = danger. */
+:root {
+  --bg: var(--idt-paper);
+  --bg-alt: var(--idt-paper-2);
+  --text: var(--idt-ink);
+  --muted: var(--idt-gray);
+  --line: var(--idt-line);
+  --line-strong: var(--idt-line-strong);
+  --accent: var(--idt-violet);
+  --on-accent: var(--idt-paper);
+  --focus: var(--idt-violet);
+  --ghost: var(--idt-line-strong);
+  --o-routing_existing: var(--idt-chart-3);
+  --o-routing_construction: var(--idt-warning);
+  --o-routing_proposed: var(--idt-cyan);
+  --o-manual: var(--idt-chart-1);
+  --o-upload: var(--idt-chart-4);
+  --o-unknown: var(--idt-ink-50);
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: var(--surface);
+  --bg-alt: var(--surface-alt);
+  --text: var(--text-strong);
+  --muted: var(--text-muted);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --accent: var(--accent-primary);
+  --on-accent: var(--text-on-accent);
+  --focus: var(--focus-ring);
+  --ghost: var(--border-strong);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text); padding: 12px 16px 16px;
+  font: 14px/1.5 'InterVariable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+h1 { font-size: 20px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -0.015em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0 0 6px; }
+.meta, .small { color: var(--muted); font-size: 13px; }
+.small { font-size: 12px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.btn { background: var(--bg-alt); border: 1.5px solid var(--text); padding: 5px 12px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.back { margin-bottom: 8px; }
+.alert, .notice, .note { padding: 8px 12px; margin: 8px 0; border: 1px solid var(--line-strong); background: var(--bg-alt); }
+.alert { border-left: 5px solid var(--idt-danger); }
+.notice { border-left: 5px solid var(--idt-success); }
+.note { border-left: 5px solid var(--idt-warning); background: var(--idt-yellow-soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.sw { display: inline-block; width: 22px; height: 0; border-top: 4px solid var(--muted); vertical-align: middle; margin-right: 5px; }
+.sw.dot { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--text); }
+.sw.dash { border-top: 3px dashed var(--idt-danger); }
+.layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 10px; }
+@media (max-width: 639px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.map { width: 100%; height: auto; display: block; border: 1px solid var(--line-strong); background: var(--bg-alt); }
+.empty { padding: 40px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); }
+.geo-line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.geo-line.cur.o-routing_existing { stroke: var(--o-routing_existing); }
+.geo-line.cur.o-routing_construction { stroke: var(--o-routing_construction); }
+.geo-line.cur.o-routing_proposed { stroke: var(--o-routing_proposed); }
+.geo-line.cur.o-manual { stroke: var(--o-manual); }
+.geo-line.cur.o-upload { stroke: var(--o-upload); }
+.geo-line.cur.o-unknown { stroke: var(--o-unknown); }
+.geo-line.ghost { stroke: var(--ghost); stroke-width: 3; }
+.geo-line.prop { stroke: var(--accent); stroke-width: 5; }
+.geo-point { stroke: var(--bg); stroke-width: 1.5; vector-effect: non-scaling-stroke; fill: var(--text); }
+.geo-point.ghost { fill: var(--ghost); }
+.geo-point.prop { fill: var(--accent); }
+.gapg .gap { stroke: var(--idt-danger); stroke-width: 2.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.gapg .gap-marker { fill: var(--idt-danger); stroke: var(--bg); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.gapg.sel .gap { stroke-width: 5; }
+.gapg.sel .gap-marker { stroke: var(--text); stroke-width: 2.5; }
+.findings { list-style: none; margin: 0; padding: 0; }
+.findings > li { margin: 0 0 6px; }
+.finding { display: block; width: 100%; text-align: left; padding: 7px 10px; background: var(--bg-alt); border: 1px solid var(--line-strong); }
+.finding[aria-pressed="true"] { border: 2px solid var(--text); background: var(--idt-violet-soft); padding: 6px 9px; }
+.finding b { display: block; }
+.finding ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+.bar { border: 2px solid var(--text); padding: 10px 12px; margin-top: 10px; background: var(--bg-alt); }
+.bar .len { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.bar ul { margin: 4px 0; padding-left: 18px; }
+.bar .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); border-bottom: 2px solid var(--text); }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--idt-violet-soft); }
+tbody tr button { background: none; border: 0; padding: 0; text-align: left; font-weight: 600; text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  "use strict";
+
+  var NS = "http://www.w3.org/2000/svg";
+  var PROTOCOL = "2026-01-26";
+  var TIMEOUT_MS = 30000;
+  var MAP_W = 600, MAP_H = 420, PAD = 24;
+
+  var ORIGIN_LABEL = {
+    routing_existing: "Geroutet (Bestand)", routing_construction: "Geroutet (im Bau)",
+    routing_proposed: "Geroutet (geplant)", manual: "Von Hand", upload: "Hochgeladen", unknown: "Unbekannt"
+  };
+  var CHECK_LABEL = {
+    chords: "Sehnen", gaps: "Lücken", far_from_start: "Weit vom Start", far_from_end: "Weit vom Ende",
+    length_mismatch: "Längenabweichung", length_missing: "Länge fehlt", overlaps: "Überlappungen",
+    no_geometry: "Keine Geometrie", no_line: "Keine Linie"
+  };
+
+  var root = document.getElementById("app");
+  var hostCtx = {};
+  var ready = false;
+  var nextId = 1;
+  var pending = new Map();
+  var S = { main: null, group: null, fromGroup: false, notice: null, error: null, busy: false,
+            sel: -1, dead: false, waiting: "Warte auf Daten …" };
+
+  // ---- DOM helpers (text only, never innerHTML) ----
+  function append(n, kids) {
+    kids.forEach(function (k) {
+      if (k == null || k === false) return;
+      if (Array.isArray(k)) append(n, k);
+      else n.appendChild(typeof k === "object" ? k : document.createTextNode(String(k)));
+    });
+  }
+  function setProps(n, props) {
+    Object.keys(props || {}).forEach(function (k) {
+      var v = props[k];
+      if (v == null || v === false) return;
+      if (k === "text") n.textContent = v;
+      else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : String(v));
+    });
+  }
+  function el(tag, props) {
+    var n = document.createElement(tag);
+    setProps(n, props);
+    append(n, Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+  function sv(tag, props) {
+    var n = document.createElementNS(NS, tag);
+    setProps(n, props);
+    append(n, Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+
+  function post(msg) { window.parent.postMessage(msg, "*"); }
+  function textOf(r) {
+    var c = r && r.content && r.content[0];
+    return c && typeof c.text === "string" ? c.text : "";
+  }
+
+  // ---- JSON-RPC bridge ----
+  function request(method, params, timeout) {
+    return new Promise(function (resolve, reject) {
+      var id = nextId++;
+      var timer = setTimeout(function () {
+        pending.delete(id);
+        reject(new Error("Zeitüberschreitung: Der Host hat nicht geantwortet."));
+      }, timeout || TIMEOUT_MS);
+      pending.set(id, { resolve: resolve, reject: reject, timer: timer });
+      try { post({ jsonrpc: "2.0", id: id, method: method, params: params }); }
+      catch (e) { clearTimeout(timer); pending.delete(id); reject(e); }
+    });
+  }
+  function notify(method, params) { post({ jsonrpc: "2.0", method: method, params: params }); }
+
+  function callTool(name, args) {
+    return request("tools/call", { name: name, arguments: args }).then(function (r) {
+      if (r && r.isError) {
+        var err = new Error(textOf(r) || "Der Aufruf wurde abgelehnt.");
+        err.toolError = true;
+        throw err;
+      }
+      return r || {};
+    });
+  }
+
+  function onMessage(ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || typeof m !== "object" || m.jsonrpc !== "2.0") return;
+    if (typeof m.method !== "string") {
+      var p = pending.get(m.id);
+      if (!p) return;
+      pending.delete(m.id);
+      clearTimeout(p.timer);
+      if (m.error) p.reject(new Error((m.error && m.error.message) || "Unbekannter Fehler des Hosts."));
+      else p.resolve(m.result);
+      return;
+    }
+    var params = m.params || {};
+    if (m.id !== undefined && m.id !== null) {
+      if (m.method === "ui/resource-teardown" || m.method === "ping") post({ jsonrpc: "2.0", id: m.id, result: {} });
+      else post({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
+      return;
+    }
+    if (m.method === "ui/notifications/tool-input") {
+      if (!S.main) { S.waiting = "Eingabe empfangen, warte auf das Ergebnis …"; render(); }
+    } else if (m.method === "ui/notifications/tool-result") {
+      onToolResult(params);
+    } else if (m.method === "ui/notifications/tool-cancelled") {
+      S.waiting = null;
+      S.error = "Abgebrochen" + (params.reason ? ": " + params.reason : ".");
+      render();
+    } else if (m.method === "ui/notifications/host-context-changed") {
+      Object.keys(params).forEach(function (k) { hostCtx[k] = params[k]; });
+      applyTheme();
+    }
+  }
+
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", hostCtx && hostCtx.theme === "dark" ? "dark" : "light");
+  }
+
+  function onToolResult(p) {
+    if (p.isError) {
+      S.waiting = null;
+      S.error = textOf(p) || "Der Aufruf wurde abgelehnt.";
+      render();
+      return;
+    }
+    var sc = p.structuredContent;
+    if (!sc || typeof sc !== "object") {
+      S.waiting = null;
+      S.error = "Die Antwort enthält keine Daten für diese Ansicht.";
+      render();
+      return;
+    }
+    setMain(sc, false);
+  }
+
+  function setMain(sc, fromGroup) {
+    S.main = sc;
+    if (sc.view === "group") S.group = sc;
+    S.fromGroup = !!fromGroup;
+    S.sel = -1; S.dead = false; S.notice = null; S.error = null; S.waiting = null;
+    render();
+  }
+
+  function sendContext(text) {
+    request("ui/update-model-context", { content: [{ type: "text", text: text }] }, 5000)
+      .catch(function () { /* host may not support it */ });
+  }
+
+  // ---- formatting ----
+  function num(v) { return typeof v === "number" && isFinite(v) ? v.toFixed(2).replace(".", ",") : "–"; }
+  function km(v) { return num(v) + " km"; }
+  function originOf(f) {
+    var o = f && f.properties && f.properties.origin;
+    return ORIGIN_LABEL[o] ? o : "unknown";
+  }
+  function fmtTime(s) {
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return String(s);
+    var t;
+    try { t = d.toLocaleString("de-DE"); } catch (e) { t = d.toISOString(); }
+    return t + (d.getTime() < Date.now() ? " (abgelaufen)" : "");
+  }
+  function plain(v) {
+    if (typeof v === "number") return num(v);
+    if (v == null) return "–";
+    if (typeof v === "object") return JSON.stringify(v);
+    return String(v);
+  }
+
+  // ---- map ----
+  function validPt(c) { return Array.isArray(c) && isFinite(c[0]) && isFinite(c[1]); }
+  function merc(c) {
+    var lat = Math.max(-85, Math.min(85, c[1]));
+    return [c[0] * Math.PI / 180, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))];
+  }
+  function drawables(fc, cls) {
+    var out = [];
+    ((fc && fc.features) || []).forEach(function (f) {
+      var g = f && f.geometry;
+      if (!g) return;
+      var cs = g.coordinates;
+      if (g.type === "Point") { if (validPt(cs)) out.push({ kind: "point", cls: cls, f: f, pts: [cs] }); }
+      else if (g.type === "MultiPoint") { (cs || []).forEach(function (c) { if (validPt(c)) out.push({ kind: "point", cls: cls, f: f, pts: [c] }); }); }
+      else if (g.type === "LineString") { if (Array.isArray(cs)) out.push({ kind: "line", cls: cls, f: f, pts: cs.filter(validPt) }); }
+      else if (g.type === "MultiLineString") { (cs || []).forEach(function (l) { if (Array.isArray(l)) out.push({ kind: "line", cls: cls, f: f, pts: l.filter(validPt) }); }); }
+    });
+    return out;
+  }
+
+  function buildMap(m) {
+    var prop = m.proposal;
+    var items = drawables(m.geojson, prop ? "ghost" : "cur");
+    if (prop) items = items.concat(drawables(prop.geojson, "prop"));
+    var gaps = [];
+    (m.findings || []).forEach(function (f, i) {
+      if (f && f.check === "gaps") (f.largest_gaps || []).forEach(function (g) {
+        if (g && validPt(g.from) && validPt(g.to)) gaps.push({ i: i, g: g });
+      });
+    });
+    var all = [];
+    items.forEach(function (d) { d.pts.forEach(function (c) { all.push(c); }); });
+    gaps.forEach(function (x) { all.push(x.g.from, x.g.to); });
+    if (!all.length) return { node: el("p", { class: "empty", text: "Keine Geometrie vorhanden." }), conn: {} };
+
+    var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    all.forEach(function (c) {
+      var q = merc(c);
+      minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]);
+      miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]);
+    });
+    var span = 0.0005; // rad, keeps a single point (or a tiny extent) from blowing up the scale
+    var dx = Math.max(maxx - minx, span), dy = Math.max(maxy - miny, span);
+    var k = Math.min((MAP_W - 2 * PAD) / dx, (MAP_H - 2 * PAD) / dy);
+    var cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+    function proj(c) {
+      var q = merc(c);
+      return [MAP_W / 2 + (q[0] - cx) * k, MAP_H / 2 - (q[1] - cy) * k];
+    }
+
+    var nLines = 0, nPoints = 0;
+    var svg = sv("svg", { class: "map", viewBox: "0 0 " + MAP_W + " " + MAP_H, role: "img" });
+    items.forEach(function (d) {
+      var p = d.f.properties || {};
+      if (d.kind === "line") {
+        if (d.pts.length < 2) return;
+        nLines++;
+        var s = d.pts.map(function (c, i) { var q = proj(c); return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join(" ");
+        var o = originOf(d.f);
+        var title = d.cls === "prop" ? "Vorschlag" : d.cls === "ghost" ? "Aktuelle Geometrie" : ORIGIN_LABEL[o];
+        if (typeof p.length_km === "number") title += " · " + km(p.length_km);
+        svg.appendChild(sv("path", { class: "geo-line " + d.cls + " o-" + o, d: s }, sv("title", { text: title })));
+      } else {
+        nPoints++;
+        var q = proj(d.pts[0]);
+        var label = String(p.name || p.op_id || "Punkt");
+        svg.appendChild(sv("circle", { class: "geo-point " + d.cls, cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: 4.5 }, sv("title", { text: label })));
+      }
+    });
+    var conn = {};
+    gaps.forEach(function (x) {
+      var a = proj(x.g.from), b = proj(x.g.to);
+      var grp = sv("g", { class: "gapg" },
+        sv("line", { class: "gap", x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1) },
+          sv("title", { text: "Lücke " + km(x.g.distance_km) })),
+        sv("circle", { class: "gap-marker", cx: a[0].toFixed(1), cy: a[1].toFixed(1), r: 5 }),
+        sv("circle", { class: "gap-marker", cx: b[0].toFixed(1), cy: b[1].toFixed(1), r: 5 }));
+      svg.appendChild(grp);
+      (conn[x.i] = conn[x.i] || []).push(grp);
+    });
+    var pname = (m.project && m.project.name) || "Projekt";
+    svg.setAttribute("aria-label", "Karte der Geometrie von " + pname + ": " + nLines + " Linien, " + nPoints + " Punkte, " + gaps.length + " Lücken");
+    return { node: svg, conn: conn };
+  }
+
+  // ---- views ----
+  function notices() {
+    var out = [];
+    if (S.error) out.push(el("div", { class: "alert", role: "alert", text: S.error }));
+    if (S.notice) {
+      out.push(el("div", { class: "notice", role: "status" },
+        el("div", { text: S.notice.text }),
+        S.notice.action ? el("button", { type: "button", class: "btn", style: "margin-top:6px", disabled: S.busy, text: S.notice.action.label, onclick: S.notice.action.run }) : null));
+    }
+    return out;
+  }
+
+  function legendItems(m) {
+    var seen = {};
+    var by = (m.project && m.project.line_km_by_origin) || {};
+    Object.keys(by).forEach(function (o) { seen[ORIGIN_LABEL[o] ? o : "unknown"] = true; });
+    drawables(m.geojson, "cur").forEach(function (d) { if (d.kind === "line") seen[originOf(d.f)] = true; });
+    return Object.keys(ORIGIN_LABEL).filter(function (o) { return seen[o]; }).map(function (o) {
+      var v = by[o];
+      return el("li", null, el("span", { class: "sw", style: "border-top-color:var(--o-" + o + ")" }), ORIGIN_LABEL[o] + (typeof v === "number" ? ": " + km(v) : ""));
+    });
+  }
+
+  function findingDetails(f) {
+    var rows = [];
+    if (f.check === "gaps") (f.largest_gaps || []).forEach(function (g, i) { rows.push("Lücke " + (i + 1) + ": " + km(g && g.distance_km)); });
+    else if (f.check === "overlaps") (f.partners || []).forEach(function (p) {
+      rows.push((p.name || "Projekt") + " (#" + p.project_id + "): " + km(p.shared_km) + " gemeinsam" + (p.possible_duplicate ? " – mögliche Dublette" : ""));
+    });
+    else if (f.check === "far_from_start" || f.check === "far_from_end") {
+      if (f.operational_point) rows.push("Betriebsstelle: " + f.operational_point + (f.op_id ? " (" + f.op_id + ")" : "") + ", " + km(f.distance_km));
+    } else if (f.check === "chords") {
+      if (typeof f.chord_segments === "number") rows.push(f.chord_segments + " von " + f.line_parts + " Linienteilen sind Sehnen");
+    } else if (f.check === "length_mismatch") rows.push("Gespeichert " + km(f.stored_length_km) + ", berechnet " + km(f.computed_length_km));
+    else if (f.check === "length_missing") rows.push("Berechnet " + km(f.computed_length_km));
+    return rows.length ? el("ul", null, rows.map(function (r) { return el("li", { text: r }); })) : null;
+  }
+
+  function projectView(m) {
+    var p = m.project || {}, prop = m.proposal || null;
+    var out = [];
+    if (S.fromGroup && S.group) out.push(el("button", { type: "button", class: "btn back", disabled: S.busy, text: "← Zur Gruppe", onclick: backToGroup }));
+    var legend = legendItems(m);
+    out.push(el("header", null,
+      el("h1", { text: p.name || "Projekt" }),
+      el("p", { class: "meta", text: "Projekt #" + p.id + " · Gespeichert: " + km(p.stored_length_km) + " · Berechnet: " + km(p.length_km) }),
+      legend.length ? el("ul", { class: "chips", "aria-label": "Länge nach Herkunft" }, legend) : null));
+    out = out.concat(notices());
+    if (p.editable === false || p.aggregated_from_subprojects) {
+      out.push(el("p", { class: "note", text: "Die Geometrie dieses Projekts wird aus den Teilprojekten zusammengesetzt und kann hier nicht bearbeitet werden." }));
+    } else if (m.can_edit === false) {
+      out.push(el("p", { class: "note", text: "Schreibgeschützt: Für dieses Projekt fehlt die Berechtigung zum Bearbeiten." }));
+    }
+    if (prop) out.push(proposalBar(m));
+
+    var map = buildMap(m);
+    var mapCol = el("div", null, map.node);
+    var extra = [];
+    if (prop) {
+      extra.push(el("li", null, el("span", { class: "sw", style: "border-top-color:var(--ghost)" }), "Aktuelle Geometrie"));
+      extra.push(el("li", null, el("span", { class: "sw", style: "border-top:5px solid var(--accent)" }), "Vorschlag"));
+    }
+    extra.push(el("li", null, el("span", { class: "sw dot" }), "Punkt"));
+    extra.push(el("li", null, el("span", { class: "sw dash" }), "Lücke"));
+    mapCol.appendChild(el("ul", { class: "chips small" }, extra));
+    if (m.simplified) mapCol.appendChild(el("p", { class: "small", text: "Darstellung vereinfacht (" + m.vertices + " von " + m.vertices_original + " Stützpunkten)." }));
+
+    var findings = m.findings || [];
+    var items = [];
+    var lis = [];
+    function select(i) {
+      S.sel = S.sel === i ? -1 : i;
+      lis.forEach(function (b, j) { b.setAttribute("aria-pressed", String(j === S.sel)); });
+      Object.keys(map.conn).forEach(function (key) {
+        map.conn[key].forEach(function (g) { g.setAttribute("class", "gapg" + (Number(key) === S.sel ? " sel" : "")); });
+      });
+    }
+    findings.forEach(function (f, i) {
+      var b = el("button", { type: "button", class: "finding", "aria-pressed": "false", onclick: function () { select(i); } },
+        el("b", { text: CHECK_LABEL[f.check] || String(f.check) }), el("span", { text: f.message || "" }), findingDetails(f));
+      lis.push(b);
+      items.push(el("li", null, b));
+    });
+    var listCol = el("div", null, el("h2", { text: "Befunde (" + findings.length + ")" }),
+      findings.length ? el("ul", { class: "findings" }, items) : el("p", { class: "meta", text: "Keine Befunde." }));
+    if ((m.unresolved_places || []).length) {
+      listCol.appendChild(el("p", { class: "small", text: "Nicht aufgelöste Orte:" }));
+      listCol.appendChild(el("ul", { class: "small" }, m.unresolved_places.map(function (u) { return el("li", { text: u }); })));
+    }
+    out.push(el("div", { class: "layout" }, mapCol, listCol));
+    return out;
+  }
+
+  function proposalBar(m) {
+    var pr = m.proposal, p = m.project || {};
+    var diff = typeof pr.length_before_km === "number" && typeof pr.length_after_km === "number" ? pr.length_after_km - pr.length_before_km : null;
+    var canAct = m.can_edit !== false && p.editable !== false;
+    var bar = el("section", { class: "bar", "aria-label": "Vorschlag" },
+      el("p", { class: "len", text: "Länge: " + km(pr.length_before_km) + " → " + km(pr.length_after_km) + (diff == null ? "" : " (" + (diff >= 0 ? "+" : "") + num(diff) + " km)") }));
+    if (pr.deviation && typeof pr.deviation === "object") {
+      bar.appendChild(el("p", { class: "small", text: "Abweichung von der bisherigen Geometrie:" }));
+      bar.appendChild(el("ul", { class: "small" }, Object.keys(pr.deviation).map(function (key) {
+        return el("li", { text: key + ": " + plain(pr.deviation[key]) });
+      })));
+    }
+    if ((pr.warnings || []).length) {
+      bar.appendChild(el("p", { text: "Warnungen:", style: "font-weight:600" }));
+      bar.appendChild(el("ul", null, pr.warnings.map(function (w) { return el("li", { text: w }); })));
+    }
+    if (pr.expires_at) bar.appendChild(el("p", { class: "small", text: "Gültig bis: " + fmtTime(pr.expires_at) }));
+    bar.appendChild(el("div", { class: "actions" },
+      el("button", { type: "button", class: "btn primary", id: "apply", disabled: S.busy || S.dead || !canAct, text: "Übernehmen", onclick: doApply }),
+      el("button", { type: "button", class: "btn", id: "discard", disabled: S.busy || !canAct, text: "Verwerfen", onclick: doDiscard })));
+    return bar;
+  }
+
+  function groupView(m) {
+    var g = m.project_group || {};
+    var counts = Object.keys(m.counts || {}).map(function (c) { return (CHECK_LABEL[c] || c) + ": " + m.counts[c]; }).join(" · ");
+    var out = [el("header", null,
+      el("h1", { text: "Geometrie-Prüfung: " + (g.short_name || g.name || "Gruppe") }),
+      el("p", { class: "meta", text: (g.name && g.short_name ? g.name + " · " : "") + m.checked + " Projekte geprüft" + (counts ? " · " + counts : "") }))];
+    out = out.concat(notices());
+    var rows = (m.projects || []).map(function (pr) {
+      var tr = el("tr", { onclick: function () { openProject(pr.id); } },
+        el("td", null, el("button", { type: "button", disabled: S.busy, text: pr.name || "Projekt #" + pr.id })),
+        el("td", { text: String(pr.findings_count) }),
+        el("td", { text: (pr.checks || []).map(function (c) { return CHECK_LABEL[c] || c; }).join(", ") }));
+      return tr;
+    });
+    out.push(el("table", null,
+      el("thead", null, el("tr", null, el("th", { scope: "col", text: "Projekt" }), el("th", { scope: "col", text: "Befunde" }), el("th", { scope: "col", text: "Arten" }))),
+      el("tbody", null, rows)));
+    if (m.truncated) out.push(el("p", { class: "small", text: "Die Liste ist gekürzt; es werden nicht alle Projekte angezeigt." }));
+    return out;
+  }
+
+  function render() {
+    root.replaceChildren();
+    var m = S.main, nodes;
+    if (!m) {
+      nodes = notices();
+      if (S.waiting) nodes.push(el("p", { class: "meta", text: S.waiting }));
+    } else if (m.view === "group") nodes = groupView(m);
+    else if (m.view === "project" || m.view === "proposal") nodes = projectView(m);
+    else nodes = [el("div", { class: "alert", role: "alert", text: "Unbekannte Ansicht: " + m.view })];
+    append(root, nodes);
+    reportSize();
+  }
+
+  // ---- actions ----
+  function backToGroup() {
+    if (S.busy || !S.group) return;
+    S.main = S.group; S.fromGroup = false; S.notice = null; S.error = null; S.sel = -1;
+    render();
+  }
+
+  function openProject(id) {
+    if (S.busy) return;
+    S.busy = true; S.error = null; render();
+    callTool("geometry_review_get", { project_id: id }).then(function (r) {
+      S.busy = false;
+      if (!r.structuredContent) throw new Error("Keine Daten erhalten.");
+      setMain(r.structuredContent, true);
+    }).catch(function (e) { S.busy = false; S.error = e.message; render(); });
+  }
+
+  function doApply() {
+    var m = S.main;
+    if (S.busy || S.dead || !m || !m.proposal) return;
+    var pr = m.proposal, name = (m.project && m.project.name) || "";
+    S.busy = true; S.error = null; S.notice = null; render();
+    callTool("geometry_apply", { proposal_id: pr.proposal_id }).then(function (r) {
+      var s = r.structuredContent || {};
+      S.busy = false;
+      var fromGroup = S.fromGroup;
+      if (s.review) { S.main = s.review; S.fromGroup = fromGroup; S.sel = -1; }
+      S.dead = false;
+      var text = "Geometrie übernommen." + (s.hint ? " " + s.hint : "");
+      S.notice = { text: text };
+      if (s.length_differs) {
+        S.notice.text += " Gespeicherte Länge " + km(s.stored_length_km) + " weicht von der berechneten " + km(s.length_km) + " ab.";
+        S.notice.action = { label: "Länge übernehmen", run: function () { doApplyLength(pr.project_id); } };
+      }
+      render();
+      sendContext("Vorschlag " + pr.proposal_id + " für Projekt " + name + " (#" + pr.project_id + ") übernommen; neue Länge " + km(s.length_km) + ".");
+    }).catch(function (e) {
+      S.busy = false;
+      S.error = e.message;
+      if (e.toolError) S.dead = true; // the proposal is gone server-side
+      render();
+    });
+  }
+
+  function doDiscard() {
+    var m = S.main;
+    if (S.busy || !m || !m.proposal) return;
+    var pr = m.proposal, name = (m.project && m.project.name) || "";
+    S.busy = true; S.error = null; S.notice = null; render();
+    callTool("geometry_discard", { proposal_id: pr.proposal_id }).then(function (r) {
+      var s = r.structuredContent || {};
+      var next = {};
+      Object.keys(m).forEach(function (k) { if (k !== "proposal") next[k] = m[k]; });
+      next.view = "project";
+      S.busy = false; S.main = next; S.sel = -1; S.dead = false;
+      S.notice = { text: s.discarded === false ? "Der Vorschlag war bereits abgelaufen oder verworfen." : "Vorschlag verworfen." };
+      render();
+      sendContext("Vorschlag " + pr.proposal_id + " für Projekt " + name + " (#" + pr.project_id + ") verworfen.");
+    }).catch(function (e) { S.busy = false; S.error = e.message; render(); });
+  }
+
+  function doApplyLength(projectId) {
+    if (S.busy) return;
+    S.busy = true; S.error = null; render();
+    callTool("compute_project_length", { project_id: projectId, apply: true }).then(function (r) {
+      var s = r.structuredContent;
+      if (!s) { try { s = JSON.parse(textOf(r)); } catch (e) { s = null; } }
+      S.busy = false;
+      if (s && s.applied && S.main && S.main.project) S.main.project.stored_length_km = s.computed_length_km;
+      S.notice = { text: s ? (s.applied ? "Länge übernommen: " + km(s.computed_length_km) + " (vorher " + km(s.stored_length_km) + ")." : "Länge nicht übernommen (berechnet " + km(s.computed_length_km) + ").") : (textOf(r) || "Länge übernommen.") };
+      render();
+    }).catch(function (e) { S.busy = false; S.error = e.message; render(); });
+  }
+
+  // ---- size reporting ----
+  var lastW = -1, lastH = -1;
+  function reportSize() {
+    if (!ready) return;
+    var r = document.body.getBoundingClientRect();
+    var w = Math.ceil(r.width), h = Math.ceil(r.height);
+    if (w === lastW && h === lastH) return;
+    lastW = w; lastH = h;
+    notify("ui/notifications/size-changed", { width: w, height: h });
+  }
+
+  // ---- start ----
+  window.addEventListener("message", onMessage);
+  if (typeof ResizeObserver === "function") new ResizeObserver(reportSize).observe(document.body);
+  applyTheme();
+  render();
+  request("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "raildashboard-geometry-review", version: "1" },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }).then(function (res) {
+    hostCtx = (res && res.hostContext) || {};
+    applyTheme();
+    ready = true;
+    notify("ui/notifications/initialized", {});
+    reportSize();
+  }).catch(function (e) {
+    S.error = "Verbindung zum Host fehlgeschlagen: " + e.message;
+    render();
+  });
+})();
+</script>
+</body>
+</html>
