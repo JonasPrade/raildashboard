@@ -321,6 +321,17 @@ def _check_project(
     }
 
 
+def group_projects_to_check(db: Session, group: ProjectGroup) -> list[Project]:
+    """The projects check_geometry checks for a group: not draft, not archived."""
+    return (
+        db.query(Project)
+        .filter(Project.is_draft.is_(False), Project.is_archived.is_(False))
+        .filter(Project.project_groups.any(ProjectGroup.id == group.id))
+        .order_by(Project.name, Project.id)
+        .all()
+    )
+
+
 def check_geometry(
     project_id: int | None = None,
     project_group: str | None = None,
@@ -367,13 +378,7 @@ def check_geometry(
             return _check_project(db, project, resolver, gap_tolerance_km, max_station_distance_km)
 
         group = _resolve_group(db, project_group)
-        projects = (
-            db.query(Project)
-            .filter(Project.is_draft.is_(False), Project.is_archived.is_(False))
-            .filter(Project.project_groups.any(ProjectGroup.id == group.id))
-            .order_by(Project.name, Project.id)
-            .all()
-        )
+        projects = group_projects_to_check(db, group)
         results = [
             _check_project(db, p, resolver, gap_tolerance_km, max_station_distance_km)
             for p in projects

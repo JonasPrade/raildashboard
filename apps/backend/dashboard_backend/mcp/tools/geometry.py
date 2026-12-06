@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import dataclass
 from typing import Any, Literal
 
 import anyio.from_thread
@@ -47,6 +48,7 @@ from dashboard_backend.models.railway_infrastructure.operational_point import Op
 from dashboard_backend.services.exceptions import RoutingNoPathError, RoutingUpstreamError
 from dashboard_backend.services.geo_length import compute_geojson_length_km
 from dashboard_backend.services.geometry_deviation import geometry_deviation
+from dashboard_backend.services.route_service import RouteService
 from dashboard_backend.services.routing_networks import (
     SOURCE_MANUAL,
     NetworkSelectionError,
@@ -403,6 +405,174 @@ def _append_stations(features: list[dict[str, Any]], ops: list[OperationalPoint]
         features.append(_op_feature(op))
 
 
+# --- shared computation (also used by geometry_propose, mcp/tools/geometry_review.py)
+
+
+@dataclass
+class RouteComputation:
+    """A routed geometry, not yet written."""
+
+    features: list[dict[str, Any]]  # the complete new feature list of the project
+    route_feature: dict[str, Any]  # calculate_only's feature, for confirm_and_store
+    route_info: dict[str, Any]
+    deviation: Any
+
+
+def compute_route_features(
+    db: Session,
+    service: RouteService,
+    project: Project,
+    waypoints: list[int | str | Coordinate],
+    *,
+    mode: Literal["append", "replace"],
+    add_stations: bool,
+    use_construction: bool,
+    use_proposed: bool,
+    track_classes: list[TrackClass] | None,
+    bridge_gaps: bool,
+) -> RouteComputation:
+    """Resolve the waypoints, route them and build the project's new feature list.
+    Writes nothing; the caller checks permission and geometry ownership first."""
+    resolved: list[dict[str, Any]] = []
+    stations: list[OperationalPoint] = []
+    for value in waypoints:
+        if isinstance(value, Coordinate):
+            resolved.append({"lat": value.lat, "lon": value.lon})
+            continue
+        op = _resolve_operational_point(db, value)
+        stations.append(op)
+        resolved.append(_op_dict(op))
+
+    try:
+        # Sync tools run in a worker thread; hop back to the event loop for the HTTP call.
+        feature = anyio.from_thread.run(
+            service.calculate_only,
+            [{"lat": w["lat"], "lon": w["lon"]} for w in resolved],
+            ROUTING_PROFILE,
+            {},
+            {
+                "construction": use_construction,
+                "proposed": use_proposed,
+                "track_classes": track_classes or ["rail"],
+                "bridge_gaps": bridge_gaps,
+            },
+        )
+    except NetworkSelectionError as exc:
+        raise ToolError(f"Ungültige Netzauswahl: {exc}") from exc
+    except RoutingNoPathError as exc:
+        hint = (
+            "Geplante bzw. im Bau befindliche Gleise verbinden die Wegpunkte nicht "
+            "durchgehend (Lücke in OSM? Planungen ohne Gleistyp mit track_classes "
+            '"unknown").'
+            if use_construction or use_proposed
+            else "Neubaustrecken mit use_proposed/use_construction versuchen oder mit "
+            "edit_project_geometry zeichnen."
+        )
+        if not bridge_gaps:
+            hint += (
+                " Die gewählten Gleisarten verbinden die Wegpunkte nicht durchgehend; "
+                "mit bridge_gaps überbrückt die Route Lücken über andere Gleisarten "
+                "(z. B. S-Bahn auf gemeinsam genutzten Vollbahngleisen)."
+            )
+        raise ToolError(
+            f"Kein Pfad im Schienennetz gefunden. Liegen alle Wegpunkte an Gleisen? {hint}"
+        ) from exc
+    except RoutingUpstreamError as exc:
+        raise ToolError("Routing-Dienst nicht erreichbar.") from exc
+
+    previous = extract_features(project.geojson_representation)
+    deviation = geometry_deviation(feature["geometry"]["coordinates"], previous)
+    features = [] if mode == "replace" else previous
+    properties = feature["properties"]
+    features.extend(
+        route_line_features(feature["geometry"]["coordinates"], properties["sections"])
+    )
+    if add_stations:
+        _append_stations(features, stations)
+
+    route_info = {
+        "distance_km": round(properties["distance_m"] / 1000, 2),
+        "duration_min": round(properties["duration_ms"] / 60000),
+        "line_vertices": len(feature["geometry"]["coordinates"]),
+        "bbox": [_round(v) for v in properties["bbox"]],
+        "waypoints": resolved,
+        "networks": properties["networks"],
+        "status_km": properties["status_km"],
+        "class_km": properties["class_km"],
+        "bridged_km": properties["bridged_km"],
+        "foreign_waypoints": properties["foreign_waypoints"],
+        "sections": [
+            {
+                "track_status": s["track_status"],
+                "railway_class": s["railway_class"],
+                "length_km": s["length_km"],
+            }
+            for s in properties["sections"]
+        ],
+    }
+    return RouteComputation(
+        features=features, route_feature=feature, route_info=route_info, deviation=deviation
+    )
+
+
+@dataclass
+class EditRequest:
+    """Validated arguments of a hand edit (edit_project_geometry / geometry_propose)."""
+
+    new_features: list[dict[str, Any]]
+    add_operational_points: list[int | str]
+    remove_feature_indices: list[int]
+    replace: bool
+    warnings: list[str]
+
+
+def prepare_edit(
+    add_features: list[dict[str, Any]] | None,
+    add_operational_points: list[int | str] | None,
+    remove_feature_indices: list[int] | None,
+    replace: bool,
+) -> EditRequest:
+    """Check the edit arguments and normalize the new features (no database access)."""
+    add_features = add_features or []
+    add_operational_points = add_operational_points or []
+    remove_feature_indices = remove_feature_indices or []
+    if replace and remove_feature_indices:
+        raise ToolError("replace und remove_feature_indices schließen sich aus.")
+    if not (replace or add_features or add_operational_points or remove_feature_indices):
+        raise ToolError("Keine Änderung übergeben.")
+    warnings: list[str] = []
+    new_features = _normalize_features(add_features, warnings)
+    return EditRequest(
+        new_features=new_features,
+        add_operational_points=add_operational_points,
+        remove_feature_indices=remove_feature_indices,
+        replace=replace,
+        warnings=warnings,
+    )
+
+
+def compute_edit_features(db: Session, project: Project, edit: EditRequest) -> list[dict[str, Any]]:
+    """The project's new feature list after a hand edit. Writes nothing; the caller
+    checks permission and geometry ownership first."""
+    features = [] if edit.replace else extract_features(project.geojson_representation)
+
+    out_of_range = sorted(
+        i for i in set(edit.remove_feature_indices) if not 0 <= i < len(features)
+    )
+    if out_of_range:
+        raise ToolError(
+            f"Feature-Index {', '.join(map(str, out_of_range))} existiert nicht "
+            f"(0–{len(features) - 1}); get_project_geometry zeigt die Indizes."
+        )
+    removed = set(edit.remove_feature_indices)
+    features = [f for i, f in enumerate(features) if i not in removed]
+    features.extend(edit.new_features)
+    _append_stations(
+        features, [_resolve_operational_point(db, value) for value in edit.add_operational_points]
+    )
+    return features
+
+
 # --- tools -------------------------------------------------------------------
 
 
@@ -568,100 +738,35 @@ def route_project_geometry(
     with tool_session(ctx) as db:
         project = _project_or_error(db, project_id)
         _ensure_owns_geometry(db, project)
-
-        resolved: list[dict[str, Any]] = []
-        stations: list[OperationalPoint] = []
-        for value in waypoints:
-            if isinstance(value, Coordinate):
-                resolved.append({"lat": value.lat, "lon": value.lon})
-                continue
-            op = _resolve_operational_point(db, value)
-            stations.append(op)
-            resolved.append(_op_dict(op))
-
         service = route_service(ctx)
-        try:
-            # Sync tools run in a worker thread; hop back to the event loop for the HTTP call.
-            feature = anyio.from_thread.run(
-                service.calculate_only,
-                [{"lat": w["lat"], "lon": w["lon"]} for w in resolved],
-                ROUTING_PROFILE,
-                {},
-                {
-                    "construction": use_construction,
-                    "proposed": use_proposed,
-                    "track_classes": track_classes or ["rail"],
-                    "bridge_gaps": bridge_gaps,
-                },
-            )
-        except NetworkSelectionError as exc:
-            raise ToolError(f"Ungültige Netzauswahl: {exc}") from exc
-        except RoutingNoPathError as exc:
-            hint = (
-                "Geplante bzw. im Bau befindliche Gleise verbinden die Wegpunkte nicht "
-                "durchgehend (Lücke in OSM? Planungen ohne Gleistyp mit track_classes "
-                '"unknown").'
-                if use_construction or use_proposed
-                else "Neubaustrecken mit use_proposed/use_construction versuchen oder mit "
-                "edit_project_geometry zeichnen."
-            )
-            if not bridge_gaps:
-                hint += (
-                    " Die gewählten Gleisarten verbinden die Wegpunkte nicht durchgehend; "
-                    "mit bridge_gaps überbrückt die Route Lücken über andere Gleisarten "
-                    "(z. B. S-Bahn auf gemeinsam genutzten Vollbahngleisen)."
-                )
-            raise ToolError(
-                f"Kein Pfad im Schienennetz gefunden. Liegen alle Wegpunkte an Gleisen? {hint}"
-            ) from exc
-        except RoutingUpstreamError as exc:
-            raise ToolError("Routing-Dienst nicht erreichbar.") from exc
-
-        previous = extract_features(project.geojson_representation)
-        deviation = geometry_deviation(feature["geometry"]["coordinates"], previous)
-        features = [] if mode == "replace" else previous
-        properties = feature["properties"]
-        features.extend(
-            route_line_features(feature["geometry"]["coordinates"], properties["sections"])
+        computed = compute_route_features(
+            db,
+            service,
+            project,
+            waypoints,
+            mode=mode,
+            add_stations=add_stations,
+            use_construction=use_construction,
+            use_proposed=use_proposed,
+            track_classes=track_classes,
+            bridge_gaps=bridge_gaps,
         )
-        if add_stations:
-            _append_stations(features, stations)
-
-        route_info = {
-            "distance_km": round(properties["distance_m"] / 1000, 2),
-            "duration_min": round(properties["duration_ms"] / 60000),
-            "line_vertices": len(feature["geometry"]["coordinates"]),
-            "bbox": [_round(v) for v in properties["bbox"]],
-            "waypoints": resolved,
-            "networks": properties["networks"],
-            "status_km": properties["status_km"],
-            "class_km": properties["class_km"],
-            "bridged_km": properties["bridged_km"],
-            "foreign_waypoints": properties["foreign_waypoints"],
-            "sections": [
-                {
-                    "track_status": s["track_status"],
-                    "railway_class": s["railway_class"],
-                    "length_km": s["length_km"],
-                }
-                for s in properties["sections"]
-            ],
-        }
-        result_extra = {"deviation": deviation}
+        features = computed.features
+        result_extra = {"deviation": computed.deviation}
         if not apply:
             return {
-                "route": route_info,
+                "route": computed.route_info,
                 **result_extra,
                 **_write_result(project, features, applied=False),
             }
 
         project = _write_geometry(db, ctx, project, features)
         try:
-            service.confirm_and_store(db, project.id, feature)
+            service.confirm_and_store(db, project.id, computed.route_feature)
         except ValueError as exc:  # pragma: no cover - the feature comes from calculate_only
             raise ToolError(f"Route konnte nicht gespeichert werden: {exc}") from exc
         return {
-            "route": route_info,
+            "route": computed.route_info,
             **result_extra,
             **_write_result(project, features, applied=True),
         }
@@ -693,34 +798,13 @@ def edit_project_geometry(
     carries warnings for coordinates outside Germany (lat/lon swapped?)."""
     principal = get_principal(ctx)
     require(principal, "project.edit")
-    add_features = add_features or []
-    add_operational_points = add_operational_points or []
-    remove_feature_indices = remove_feature_indices or []
-    if replace and remove_feature_indices:
-        raise ToolError("replace und remove_feature_indices schließen sich aus.")
-    if not (replace or add_features or add_operational_points or remove_feature_indices):
-        raise ToolError("Keine Änderung übergeben.")
-
-    warnings: list[str] = []
-    new_features = _normalize_features(add_features, warnings)
+    edit = prepare_edit(add_features, add_operational_points, remove_feature_indices, replace)
+    warnings = edit.warnings
 
     with tool_session(ctx) as db:
         project = _project_or_error(db, project_id)
         _ensure_owns_geometry(db, project)
-        features = [] if replace else extract_features(project.geojson_representation)
-
-        out_of_range = sorted(i for i in set(remove_feature_indices) if not 0 <= i < len(features))
-        if out_of_range:
-            raise ToolError(
-                f"Feature-Index {', '.join(map(str, out_of_range))} existiert nicht "
-                f"(0–{len(features) - 1}); get_project_geometry zeigt die Indizes."
-            )
-        removed = set(remove_feature_indices)
-        features = [f for i, f in enumerate(features) if i not in removed]
-        features.extend(new_features)
-        _append_stations(
-            features, [_resolve_operational_point(db, value) for value in add_operational_points]
-        )
+        features = compute_edit_features(db, project, edit)
 
         project = _write_geometry(db, ctx, project, features)
         return {**_write_result(project, features, applied=True), "warnings": warnings}
