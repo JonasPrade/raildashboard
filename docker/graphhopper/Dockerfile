@@ -3,7 +3,7 @@
 #   orr/planned-tracks.patch  changes to existing OpenRailRouting files
 #   orr/overlay/              new files (encoded value railway_status, its parser, tests)
 # See docs/features/feature-routing.md → "Geplante und im Bau befindliche Gleise aus OSM".
-FROM node:20-slim AS node
+FROM node:26-slim AS node
 # Statically linked (musl): the runtime stage copies the binary on its own.
 FROM busybox:1.38.0-musl AS busybox
 
@@ -16,7 +16,11 @@ FROM maven:3-eclipse-temurin-27 AS builder
 # the same major version as the frontend.
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+# Since Node 25 the binary links libatomic.so.1, which the maven image lacks; take the
+# library (file and soname link) from the node image as well and refresh the loader cache.
+COPY --from=node /usr/lib/*-linux-gnu/libatomic.so.1* /usr/local/lib/
+RUN ldconfig \
+ && ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && node --version && npm --version && git --version && curl --version | head -1
 
