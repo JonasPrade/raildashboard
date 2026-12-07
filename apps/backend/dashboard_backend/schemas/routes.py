@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Waypoint(BaseModel):
@@ -39,8 +39,16 @@ class RouteNetworks(BaseModel):
     )
 
 
+# Upper bound for waypoints of one request: every leg is a separate path search.
+MAX_ROUTE_WAYPOINTS = 100
+
+# Request options passed on to the routing service. Everything else is rejected;
+# the editor sends none (docs/features/feature-routing.md).
+ALLOWED_ROUTE_OPTIONS = frozenset({"instructions", "calc_points", "snap_preventions"})
+
+
 class RouteIn(BaseModel):
-    waypoints: List[Waypoint] = Field(min_length=2)
+    waypoints: List[Waypoint] = Field(min_length=2, max_length=MAX_ROUTE_WAYPOINTS)
     profile: Literal["rail_default"] = "rail_default"
     options: Dict[str, Any] = Field(default_factory=dict)
     networks: RouteNetworks = Field(default_factory=RouteNetworks)
@@ -49,6 +57,21 @@ class RouteIn(BaseModel):
         description="Compare the route with this project's lines; the result carries "
         "properties.deviation (null when the project has no lines).",
     )
+
+    @field_validator("options")
+    @classmethod
+    def _only_allowed_options(cls, value: Dict[str, Any]) -> Dict[str, Any]:
+        unknown = sorted(set(value) - ALLOWED_ROUTE_OPTIONS)
+        if unknown:
+            raise ValueError(
+                f"Unsupported options: {', '.join(unknown)} (allowed: {', '.join(sorted(ALLOWED_ROUTE_OPTIONS))})"
+            )
+        for key, item in value.items():
+            scalar = isinstance(item, (bool, int, float)) or (isinstance(item, str) and len(item) <= 64)
+            names = isinstance(item, list) and len(item) <= 10 and all(isinstance(x, str) and len(x) <= 64 for x in item)
+            if not (scalar or names):
+                raise ValueError(f"Invalid value for option {key}")
+        return value
 
 
 class RoutePreviewOut(BaseModel):

@@ -181,9 +181,7 @@ def require_permission(*keys: str, allow_api_key: bool = True):
 
         user = None
         if session:
-            user_id = verify_session_token(session)
-            if user_id is not None:
-                user = users_crud.get_user_by_id(db, user_id)
+            user = user_for_session_token(session, db)
         if user is None and credentials:
             user = _authenticate(credentials, db)
         if user is None:
@@ -213,17 +211,28 @@ def _get_secret_key() -> bytes:
     return settings.session_secret_key.encode("utf-8")
 
 
-def create_session_token(user_id: int) -> str:
-    """Return a signed session token: base64url(payload).base64url(signature)."""
-    payload = f"{user_id}:{int(time.time())}".encode("utf-8")
+def _password_stamp(hashed_password: str) -> str:
+    """Short fingerprint of the stored password hash, carried in the session token.
+
+    A password change alters the hash and thereby ends every session issued before it.
+    """
+    return hashlib.sha256(hashed_password.encode("utf-8")).hexdigest()[:16]
+
+
+def create_session_token(user) -> str:
+    """Return a signed session token: base64url(payload).base64url(signature).
+
+    The payload is ``<user id>:<issued at>:<password stamp>``.
+    """
+    payload = f"{user.id}:{int(time.time())}:{_password_stamp(user.hashed_password)}".encode("utf-8")
     payload_b64 = base64.urlsafe_b64encode(payload).rstrip(b"=").decode("ascii")
     sig = hmac.new(_get_secret_key(), payload_b64.encode("ascii"), hashlib.sha256).digest()
     sig_b64 = base64.urlsafe_b64encode(sig).rstrip(b"=").decode("ascii")
     return f"{payload_b64}.{sig_b64}"
 
 
-def verify_session_token(token: str) -> int | None:
-    """Verify signature and expiry. Returns user_id or None."""
+def verify_session_token(token: str) -> tuple[int, str] | None:
+    """Verify signature and expiry. Returns (user_id, password stamp) or None."""
     try:
         payload_b64, sig_b64 = token.rsplit(".", 1)
     except ValueError:
@@ -237,7 +246,7 @@ def verify_session_token(token: str) -> int | None:
     try:
         padding = 4 - len(payload_b64) % 4
         payload = base64.urlsafe_b64decode(payload_b64 + "=" * padding).decode("utf-8")
-        user_id_str, ts_str = payload.split(":", 1)
+        user_id_str, ts_str, stamp = payload.split(":", 2)
         user_id = int(user_id_str)
         ts = int(ts_str)
     except (ValueError, UnicodeDecodeError):
@@ -246,7 +255,23 @@ def verify_session_token(token: str) -> int | None:
     if time.time() - ts > _SESSION_MAX_AGE:
         return None
 
-    return user_id
+    return user_id, stamp
+
+
+def user_for_session_token(token: str, db: Session):
+    """Return the user a valid session token belongs to, else None.
+
+    The token must match the user's current password stamp, so tokens issued
+    before a password change no longer work.
+    """
+    verified = verify_session_token(token)
+    if verified is None:
+        return None
+    user_id, stamp = verified
+    user = users_crud.get_user_by_id(db, user_id)
+    if user is None or not hmac.compare_digest(stamp, _password_stamp(user.hashed_password)):
+        return None
+    return user
 
 
 def require_session():
@@ -257,12 +282,9 @@ def require_session():
     ):
         if not session:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-        user_id = verify_session_token(session)
-        if user_id is None:
+        user = user_for_session_token(session, db)
+        if user is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session")
-        user = users_crud.get_user_by_id(db, user_id)
-        if not user:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
         return user
 
     return dependency
@@ -287,11 +309,9 @@ def require_auth(allow_api_key: bool = True):
             api_key = _authenticate_api_key(bearer, db)
             return _with_permissions(api_key.user, api_keys_crud.effective_key_permissions(api_key))
         if session:
-            user_id = verify_session_token(session)
-            if user_id is not None:
-                user = users_crud.get_user_by_id(db, user_id)
-                if user:
-                    return _with_permissions(user, user.effective_permissions)
+            user = user_for_session_token(session, db)
+            if user:
+                return _with_permissions(user, user.effective_permissions)
         if credentials:
             user = _authenticate(credentials, db)
             return _with_permissions(user, user.effective_permissions)

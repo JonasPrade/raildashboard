@@ -7,7 +7,7 @@ FROM node:20-slim AS node
 # Statically linked (musl): the runtime stage copies the binary on its own.
 FROM busybox:1.38.0-musl AS busybox
 
-FROM maven:3-eclipse-temurin-17 AS builder
+FROM maven:3-eclipse-temurin-27 AS builder
 
 # No apt in the stages `make test` builds: archive.ubuntu.com was slow enough from
 # GitHub's runners to hold two runs (#372, #373) at the 30-minute job limit. The
@@ -56,7 +56,7 @@ COPY test/ /test/
 RUN chmod +x /docker-entrypoint.sh && sh /test/smoke.sh
 
 # Stage 3: Runtime image
-FROM eclipse-temurin:17-jre AS runtime
+FROM eclipse-temurin:24-jre AS runtime
 
 # No apt here either (#372, #373). The entrypoint downloads the OSM extract with
 # curl, which the base image ships (with ca-certificates, so TLS is verified). The

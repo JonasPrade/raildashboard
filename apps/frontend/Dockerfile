@@ -40,6 +40,12 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 FROM builder AS check
 
+# The MCP App HTML lives in the backend tree; geometryReview.test.ts reads it from
+# MCP_APPS_DIR. Named build context `mcp_apps` (docker-bake.hcl, target frontend-check);
+# only this stage needs it, runtime builds do not.
+COPY --from=mcp_apps . /mcp_apps/
+ENV MCP_APPS_DIR=/mcp_apps
+
 RUN npx tsc --noEmit && npm run lint && npm run test
 
 # ---------------------------------------------------------------------------

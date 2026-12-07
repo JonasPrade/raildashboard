@@ -154,6 +154,10 @@ reason required for the latter two), `update_progress_tracks` (Planfeststellung 
 track), `upsert_project_text`, `create_todo`,
 `update_todo`, `update_todo_tag`, `add_todo_comment`, `route_project_geometry` (GraphHopper route, preview or apply),
 `edit_project_geometry` (draw lines/points, add operational points, delete features),
+`show_geometry_review` / `geometry_propose` / `geometry_apply` (MCP App "Geometrie-Prüfung":
+map + findings view rendered by Claude Web/Desktop from `ui://raildashboard/geometry-review.html`
+(`mcp/apps/geometry_review.html`); proposals live 15 min in `mcp_geometry_proposals` and are
+written only when the user clicks "Übernehmen", see `docs/features/feature-mcp-app-geometrie.md`),
 `assign_gvfg_entry` (needs `assignment.manage`: replace a GVFG Vorhaben's projects, optionally
 in every edition), `update_finve_projects` (needs `finve.edit`: add/remove a FinVe's permanent
 project links, logged per project and with the planning state recomputed),
