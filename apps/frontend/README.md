@@ -326,7 +326,7 @@ Navigate to `/documentation` to access the embedded documentation page. It outli
 
 The frontend ships with a multi-stage `Dockerfile` (`apps/frontend/Dockerfile`):
 
-- **Builder stage** — runs `npm ci` and `npm run build` on `node:20-slim`. The `VITE_API_BASE_URL` build argument is set to `""` so API calls use a relative path (`/api/...`).
+- **Builder stage** — runs `npm ci` and `npm run build` on `node:26-slim`. The `VITE_API_BASE_URL` build argument is set to `""` so API calls use a relative path (`/api/...`).
 - **Runtime stage** — serves the compiled `dist/` folder via `nginx:alpine`. The custom `nginx.conf` handles SPA routing (`try_files $uri /index.html`) and proxies `/api/` to the backend container.
 
 Build and start via the repository root:
