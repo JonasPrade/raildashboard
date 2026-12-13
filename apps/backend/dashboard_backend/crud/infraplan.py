@@ -128,12 +128,15 @@ def cost_forecast(
             carriers[carrier.id] = carrier
     if not carriers:
         return None
-    is_gvfg = all(c.cost_kind == "GESAMTKOSTEN" for c in carriers.values())
-    label = (
-        f"Gesamtkosten (Länderangabe, Infraplan {year})"
-        if is_gvfg
-        else f"Gesamtkostenprognose (Infraplan {year})"
-    )
+    kinds = {c.cost_kind or "GWU" for c in carriers.values()}
+    is_gvfg = kinds == {"GESAMTKOSTEN"}
+    cost_kind = "GEMISCHT" if len(kinds) > 1 else next(iter(kinds))
+    if is_gvfg:
+        label = f"Gesamtkosten (Länderangabe, Infraplan {year})"
+    elif cost_kind == "GEMISCHT":
+        label = f"Gesamtkostenprognose (GWU und Länderangaben, Infraplan {year})"
+    else:
+        label = f"Gesamtkostenprognose (GWU, Infraplan {year})"
     footnotes: dict[str, str] = {}
     for entry, entry_year in rows:
         if entry_year == year:
@@ -144,8 +147,40 @@ def cost_forecast(
         "label": label,
         "from_subprojects": from_subprojects,
         "is_gvfg": is_gvfg,
+        "cost_kind": cost_kind,
         "entry_ids": sorted(carriers),
         "footnotes": footnotes,
+    }
+
+
+def _subproject_coverage(
+    db: Session,
+    project_id: int,
+    sub: list[tuple[InfraplanEntry, InfraplanReport, Any]],
+    by_id: dict[int, InfraplanEntry],
+    year: int,
+) -> dict[str, Any]:
+    """How many direct (non-archived) subprojects the summed forecast covers.
+
+    A subproject counts when any project of its subtree is linked to an entry of
+    ``year`` that carries a cost. Fewer than all → the sum is a lower bound
+    ("mindestens"); the parent still shows it (principle: parents aggregate)."""
+    with_cost = {
+        link.project_id
+        for entry, report, link in sub
+        if report.year == year and _resolve_cost(entry, by_id) is not None
+    }
+    children = [
+        pid
+        for (pid,) in db.query(Project.id).filter(
+            Project.superior_project_id == project_id, Project.is_archived.is_(False)
+        )
+    ]
+    covered = sum(1 for child in children if with_cost.intersection(subtree_ids(db, child)))
+    return {
+        "subprojects_with_cost": covered,
+        "subprojects_total": len(children),
+        "is_partial": covered < len(children),
     }
 
 
@@ -178,6 +213,8 @@ def project_infraplan(db: Session, project_id: int) -> dict[str, Any]:
             # An entry linked to several subprojects is one row.
             unique = {entry.id: (entry, report.year) for entry, report, _l in sub}
             forecast = cost_forecast(list(unique.values()), sub_by_id, from_subprojects=True)
+            if forecast is not None:
+                forecast.update(_subproject_coverage(db, project_id, sub, sub_by_id, forecast["year"]))
     return {
         "entries": entries,
         "latest_year": latest,

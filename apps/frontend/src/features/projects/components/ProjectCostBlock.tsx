@@ -3,7 +3,7 @@ import { CircleHelp } from "lucide-react";
 import { Stat, StatBand } from "../../../shared/ui/Stat";
 import { useProjectFinvesWithSubprojects, useProjectGvfg, useProjectInfraplan } from "../../../shared/api/queries";
 import { formatMio } from "../../infraplan/infraplanFormat";
-import { committedFinveMio, gvfgAidMio } from "./projectCost";
+import { committedFinveMio, forecastCoverage, gvfgAidMio } from "./projectCost";
 
 // ---------------------------------------------------------------------------
 // Cost block on the project page (docs/features/feature-infraplan-import.md →
@@ -14,6 +14,9 @@ import { committedFinveMio, gvfgAidMio } from "./projectCost";
 // GVFG aid from the GVFG-Bundesprogramm stands next to the FinVe funds (in
 // their place when there is none); without an Infraplan figure the GVFG total
 // cost leads.
+// Every figure names its kind (GWU, Länderangabe, FinVe-Bundesanteil, GVFG
+// aid); a parent's sum that misses sub-projects reads "mind." with
+// "Summe aus n von m Teilprojekten".
 // ---------------------------------------------------------------------------
 
 export default function ProjectCostBlock({ projectId }: { projectId: number }) {
@@ -29,6 +32,7 @@ export default function ProjectCostBlock({ projectId }: { projectId: number }) {
     if (!forecast && !gvfg) return null;
 
     const footnotes = Object.entries(forecast?.footnotes ?? {});
+    const coverage = forecast ? forecastCoverage(forecast) : null;
 
     // Footnotes of the Infraplan row behind a "?" next to the title, not as a
     // superscript on the figure (which reads as part of the number).
@@ -68,18 +72,20 @@ export default function ProjectCostBlock({ projectId }: { projectId: number }) {
             <StatBand columns={committed && gvfgAid ? 3 : 2}>
                 {forecast ? (
                     <Stat
-                        value={formatMio(forecast.total_mio)}
+                        value={`${coverage?.prefix ?? ""}${formatMio(forecast.total_mio)}`}
                         unit="Mio. €"
                         title={
                             <Group gap="xs" wrap="wrap">
                                 <span>{forecast.label}</span>
                                 {footnoteHelp}
-                                {forecast.from_subprojects && (
-                                    <Badge size="sm" variant="outline">Summe der Teilprojekte</Badge>
+                                {coverage?.badge && (
+                                    <Badge size="sm" variant="outline" color={forecast.is_partial ? "orange" : undefined}>
+                                        {coverage.badge}
+                                    </Badge>
                                 )}
                             </Group>
                         }
-                        label={`Laut Infraplan ${forecast.year}${forecast.is_gvfg ? " — Angabe des Landes, nicht plausibilisiert" : ""}`}
+                        label={`Laut Infraplan ${forecast.year}${forecast.is_gvfg ? " — Angabe des Landes, nicht plausibilisiert" : ""}${forecast.is_partial ? " — mindestens: nicht jedes Teilprojekt hat dort Kosten" : ""}`}
                     />
                 ) : (
                     <Stat
@@ -94,7 +100,7 @@ export default function ProjectCostBlock({ projectId }: { projectId: number }) {
                         value={formatMio(committed.total)}
                         unit="Mio. €"
                         title="Vom Bund zugesichert"
-                        label={`${committed.count === 1 ? "Eine Finanzierungsvereinbarung" : `${committed.count} Finanzierungsvereinbarungen`}${committed.fromSubprojects > 0 ? `, davon ${committed.fromSubprojects} aus Teilprojekten` : ""} (FinVe, aktuelle Kosten laut Haushalt)`}
+                        label={`${committed.count === 1 ? "Eine Finanzierungsvereinbarung" : `${committed.count} Finanzierungsvereinbarungen`}${committed.fromSubprojects > 0 ? `, davon ${committed.fromSubprojects} aus Teilprojekten` : ""} (FinVe-Bundesanteil, aktuelle Kosten laut Haushalt)`}
                     />
                 ) : (
                     !gvfgAid && <Stat value="–" title="Vom Bund zugesichert" label="Keine projektbezogene FinVe" />

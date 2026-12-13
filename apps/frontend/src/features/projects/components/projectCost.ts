@@ -60,3 +60,30 @@ export function gvfgAidMio(
     }
     return count > 0 ? { aid, cost: hasCost ? cost : null, count, fromSubprojects } : null;
 }
+
+/** Subset of the Infraplan cost forecast the coverage note needs. */
+export type ForecastCoverage = {
+    from_subprojects?: boolean;
+    is_partial?: boolean;
+    subprojects_with_cost?: number | null;
+    subprojects_total?: number | null;
+};
+
+/**
+ * How a summed Infraplan forecast is qualified: a parent's sum over its
+ * sub-projects is a lower bound ("mindestens") when not every direct
+ * sub-project has a cost in that year. The parent still shows it
+ * (principle: parent projects always aggregate).
+ */
+export function forecastCoverage(forecast: ForecastCoverage): {
+    prefix: string;
+    badge: string | null;
+} {
+    if (!forecast.from_subprojects) return { prefix: "", badge: null };
+    const covered = forecast.subprojects_with_cost;
+    const total = forecast.subprojects_total;
+    if (forecast.is_partial && covered != null && total != null) {
+        return { prefix: "mind. ", badge: `Summe aus ${covered} von ${total} Teilprojekten` };
+    }
+    return { prefix: "", badge: "Summe der Teilprojekte" };
+}

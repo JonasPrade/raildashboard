@@ -5458,6 +5458,12 @@ export interface components {
          *
          *     ``from_subprojects``: the project has no row of its own; the value sums
          *     its subprojects (collective GWU and references counted once).
+         *
+         *     ``cost_kind``: what the figure is — ``GWU`` (federal cost forecast of the
+         *     Bedarfsplan/InvKG rows), ``GESAMTKOSTEN`` (GVFG, the Land's figure) or
+         *     ``GEMISCHT`` (a subproject sum over both).
+         *     ``is_partial``: a subproject sum where not every direct subproject has a
+         *     cost in that year — a lower bound, shown as "mindestens".
          */
         InfraplanCostForecast: {
             /** Year */
@@ -5476,6 +5482,21 @@ export interface components {
              * @default false
              */
             is_gvfg: boolean;
+            /**
+             * Cost Kind
+             * @default GWU
+             * @enum {string}
+             */
+            cost_kind: "GWU" | "GESAMTKOSTEN" | "GEMISCHT";
+            /**
+             * Is Partial
+             * @default false
+             */
+            is_partial: boolean;
+            /** Subprojects With Cost */
+            subprojects_with_cost?: number | null;
+            /** Subprojects Total */
+            subprojects_total?: number | null;
             /** Entry Ids */
             entry_ids?: number[];
             /** Footnotes */

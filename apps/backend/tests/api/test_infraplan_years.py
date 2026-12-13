@@ -159,7 +159,9 @@ def test_project_infraplan_entries_and_cost(client, editor, db_session):
     assert body["missing_in_latest"] is False
     assert [(e["section"], e["lfd_nr"], e["cost_mio"]) for e in body["entries"]] == [("BP_A", 20, 1720.48)]
     assert body["cost_forecast"]["total_mio"] == 1720.48
-    assert body["cost_forecast"]["label"] == "Gesamtkostenprognose (Infraplan 2026)"
+    assert body["cost_forecast"]["label"] == "Gesamtkostenprognose (GWU, Infraplan 2026)"
+    assert body["cost_forecast"]["cost_kind"] == "GWU"
+    assert body["cost_forecast"]["is_partial"] is False
     assert "14" in body["cost_forecast"]["footnotes"]
 
     referenced = client.get(f"{PUBLIC}/projects/{other.id}").json()
@@ -187,6 +189,30 @@ def test_parent_sums_subprojects_once(client, editor, db_session):
     forecast = client.get(f"{PUBLIC}/projects/{parent.id}").json()["cost_forecast"]
     assert forecast["from_subprojects"] is True
     assert forecast["total_mio"] == 150.5
+    assert (forecast["subprojects_with_cost"], forecast["subprojects_total"]) == (2, 2)
+    assert forecast["is_partial"] is False
+
+
+def test_parent_sum_is_partial_when_a_subproject_lacks_cost(client, editor, db_session):
+    """Parents still aggregate; a sum missing subprojects is marked as a lower bound."""
+    parent = project(db_session, "Elternprojekt teilweise")
+    a = project(db_session, "Teil A", superior_project_id=parent.id)
+    b = project(db_session, "Teil B", superior_project_id=parent.id)
+    deep = project(db_session, "Teil B1", superior_project_id=b.id)
+    project(db_session, "Teil C ohne Kosten", superior_project_id=parent.id)
+    rows = [
+        row("BP_B", 1, cost_mio=100.0, project_ids=[a.id], assignment_source="MANUAL"),
+        # Covered through its own subproject.
+        row("GVFG_A", 2, cost_mio=20.0, project_ids=[deep.id], assignment_source="MANUAL"),
+    ]
+    confirm(client, editor, make_draft(db_session, rows))
+
+    forecast = client.get(f"{PUBLIC}/projects/{parent.id}").json()["cost_forecast"]
+    assert forecast["total_mio"] == 120.0
+    assert (forecast["subprojects_with_cost"], forecast["subprojects_total"]) == (2, 3)
+    assert forecast["is_partial"] is True
+    assert forecast["cost_kind"] == "GEMISCHT"
+    assert forecast["label"] == "Gesamtkostenprognose (GWU und Länderangaben, Infraplan 2026)"
 
 
 def test_gvfg_cost_label(client, editor, db_session):
