@@ -79,7 +79,14 @@ oder Medien 0.4 gegen FinVe 0.7). In beiden Fällen — außer bei manuellen Ein
 redaktionelle Entscheidung sind — wird ein **Konflikt** gemeldet: im Projekt als Hinweis (für
 Bearbeitende), gesammelt unter **Admin → „Planungsstand-Konflikte“**
 (`/admin/planungsstand-konflikte`, `GET /api/v1/admin/progress-conflicts`, Recht
-`progress.edit`). Ein Phasen-Override löst den Konflikt auf. Anlass: Eine 15 Jahre alte FinVe
+`progress.edit`). Ein Phasen-Override löst den Konflikt auf. Die Admin-Seite listet nur die
+**zurückgehaltenen** Rückstufungen, denn nur sie brauchen eine Entscheidung; übernommene
+(der neuere Bericht gilt schon) erscheinen dort nur als Zahl, im Projekt weiter als Hinweis
+(Entscheidung Jonas 2026-12-13). Je Zeile entscheiden zwei Knöpfe „Neuere gilt: X“ /
+„Ältere gilt: Y“: Sie setzen den Phasen-Override mit einer Notiz (Datum, Quelle); spätere
+Berichte ändern die Phase danach nicht mehr von selbst. Die Kachel in der Admin-Übersicht
+zählt ebenfalls nur offene Konflikte. MCP `list_progress_conflicts` liefert weiter beide
+Arten (`applied`). Anlass: Eine 15 Jahre alte FinVe
 („Bau“) schlug den VIB 2023 („In Betrieb“), weil beide auf dem Recency-Floor lagen und dann nur
 noch das Grundvertrauen zählte.
 

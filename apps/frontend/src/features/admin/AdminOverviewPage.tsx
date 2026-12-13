@@ -128,7 +128,8 @@ export default function AdminOverviewPage() {
         (unassignedInfraplanEntries?.length ?? 0);
 
     const { data: progressConflicts } = useProgressConflicts(canProgress);
-    const conflictCount = progressConflicts?.length ?? 0;
+    // Only held-back set-backs need a decision; applied ones follow the newer source.
+    const conflictCount = progressConflicts?.filter((row) => !row.conflict.applied).length ?? 0;
 
     const { data: drafts } = useDraftProjects(canCreateProject);
     const draftCount = drafts?.length ?? 0;
@@ -166,7 +167,7 @@ export default function AdminOverviewPage() {
         {
             to: "/admin/planungsstand-konflikte",
             value: String(conflictCount),
-            label: "Konflikte im Planungsstand",
+            label: "Offene Konflikte im Planungsstand",
             color: conflictCount > 0 ? "var(--idt-danger)" : "inherit",
             visible: canProgress,
         },
@@ -235,7 +236,7 @@ export default function AdminOverviewPage() {
                 {
                     to: "/admin/planungsstand-konflikte",
                     title: "Planungsstand-Konflikte",
-                    description: "Neuere Berichte mit niedrigerer Phase als ältere Angaben prüfen; alle Projekte neu berechnen",
+                    description: "Zurückgehaltene Rückstufungen entscheiden; alle Projekte neu berechnen",
                     visible: canProgress,
                     badges: <CountBadge count={conflictCount} />,
                 },

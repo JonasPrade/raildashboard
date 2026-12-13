@@ -11,10 +11,12 @@ vi.mock("../../lib/auth", () => ({
 }));
 
 const startRecompute = vi.fn();
+const updateProgress = vi.fn();
 
 vi.mock("../../shared/api/queries", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../shared/api/queries")>()),
     useStartProgressRecomputeAll: () => ({ mutate: startRecompute, isPending: false }),
+    useUpdateProjectProgress: () => ({ mutate: updateProgress, isPending: false }),
     useProgressConflicts: () => ({
         isLoading: false,
         data: [
@@ -52,6 +54,25 @@ vi.mock("../../shared/api/queries", async (importOriginal) => ({
                     },
                 ],
             },
+            {
+                project_id: 8,
+                project_name: "ABS Übernommen",
+                project_number: null,
+                computed_phase: "VORPLANUNG",
+                conflict: {
+                    observation_id: 4,
+                    source_type: "INFRAPLAN",
+                    asserted_phase: "VORPLANUNG",
+                    observed_date: "2026-10-06",
+                    date_precision: "EXACT",
+                    date_text: "06.10.2026",
+                    trust: 0.85,
+                    contradicted_ids: [3],
+                    contradicted_phase: "BAU",
+                    applied: true,
+                },
+                contradicted: [],
+            },
         ],
     }),
 }));
@@ -69,12 +90,21 @@ function renderPage() {
 }
 
 describe("ProgressConflictsAdminPage", () => {
-    it("lists a held-back conflict with its project and sources", () => {
+    it("lists only held-back conflicts and counts the applied ones", () => {
         renderPage();
         expect(screen.getByRole("link", { name: "ABS Beispiel" })).toHaveAttribute("href", "/projects/7");
-        expect(screen.getByText("zurückgehalten")).toBeInTheDocument();
-        expect(screen.getByText(/1 neuere Meldung/)).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "ABS Übernommen" })).not.toBeInTheDocument();
+        expect(screen.getByText(/1 Rückstufung wurde automatisch übernommen/)).toBeInTheDocument();
         expect(screen.getByText(/FinVe · 2015 \(/)).toHaveTextContent("Untergrenze");
+    });
+
+    it("decides a conflict by pinning the chosen phase", () => {
+        renderPage();
+        fireEvent.click(screen.getByRole("button", { name: "Neuere gilt: Vorplanung" }));
+        expect(updateProgress.mock.calls[0][0]).toMatchObject({ manual_phase_override: "VORPLANUNG" });
+        expect(updateProgress.mock.calls[0][0].manual_override_note).toMatch(/neuere Meldung \(VIB 31\.12\.2025\) gilt/);
+        fireEvent.click(screen.getByRole("button", { name: "Ältere gilt: Bau" }));
+        expect(updateProgress.mock.calls[1][0]).toMatchObject({ manual_phase_override: "BAU" });
     });
 
     it("starts the recompute of all projects", () => {
