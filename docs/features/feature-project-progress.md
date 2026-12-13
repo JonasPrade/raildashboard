@@ -122,12 +122,19 @@ statt der real auseinanderlaufenden Blätter darunter. Regeln (`aggregate_tree` 
   abgeleitete `effective_phase` bei (sofern `is_known`).
 - **Jeder Zwischenknoten spannt die Blätter unter sich** — auf jeder Ebene die
   Spanne min..max über *alle* erreichbaren Blätter (nicht über seine eigenen
-  Beobachtungen; ein Zwischenknoten hat keinen Eigenstand).
+  Beobachtungen; sein Eigenstand zählt nur als Ersatz, siehe unten).
 - **Ausnahme — manueller Override sticht:** Ein `manual_phase_override` an einem
   Zwischenknoten (auch am Top-Projekt) **fixiert den ganzen Teilbaum** auf diese eine
   Phase („der ganze Abschnitt ist im Bau") und kürzt die Rekursion ab. Abgeleitete
   VIB/FinVe-Beobachtungen an einem Zwischenknoten bleiben unberücksichtigt.
-- **`is_known`** eines Zwischenknotens = mindestens ein Blatt darunter ist bekannt.
+- **Eigenstand als Ersatz, wenn kein Blatt bekannt ist** (entschieden 2026-12-13, Fall
+  1491 Weimar – Gera – Gößnitz: Infraplan „Lph 3-4“ am Oberprojekt, drei Abschnitte ohne
+  Beobachtung): Ist unter einem Zwischenknoten **kein** Blatt bekannt, gilt seine eigene
+  abgeleitete Phase (Infraplan, Bauportal, FinVe am Oberprojekt) als Spanne mit einer
+  Phase und reicht so auch nach oben. Sobald ein Blatt bekannt ist, zählen wieder nur die
+  Blätter. „? n“ zählt weiter die unbekannten Blätter.
+- **`is_known`** eines Zwischenknotens = mindestens ein Blatt darunter ist bekannt, oder
+  (ohne bekanntes Blatt) sein Eigenstand ist bekannt.
 - **Darstellung:** Ist ein *direktes* Kind selbst ein Superior, zeigt seine Zeile in
   der Unterprojekt-Tabelle seine **eigene Sub-Spanne** (Badge „Vorplanung – Bau" +
   Marker „Gruppe") statt einer einzelnen, irreführenden Phase — der Drill-down bleibt

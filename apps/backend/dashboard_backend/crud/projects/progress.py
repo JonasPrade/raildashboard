@@ -1042,6 +1042,16 @@ def _clear_aggregated_phase(progress: ProjectProgress) -> None:
     progress.aggregated_unknown_count = None
 
 
+def _own_phase(progress: ProjectProgress) -> MainPhase | None:
+    """A superior's own computed phase from its cache row, or None if unknown.
+
+    Stands in for the span when no leaf below is known (``aggregate_tree``)."""
+
+    if not progress.computed_phase or (progress.computed_confidence or 0) <= 0:
+        return None
+    return _enum_or_none(MainPhase, progress.computed_phase)
+
+
 def _store_aggregated_phase(db: Session, project_id: int, progress: ProjectProgress) -> None:
     """Cache a superior's span for the list views from the children's cached
     rows: each child contributes its own span (a superior child its cached
@@ -1080,6 +1090,10 @@ def _store_aggregated_phase(db: Session, project_id: int, progress: ProjectProgr
             unknown += row.aggregated_unknown_count or 0
         elif child_span is None:
             unknown += 1
+    if not known:
+        own = _own_phase(progress)
+        if own is not None:
+            known.append(own)
     span = aggregate_span(known)
     progress.aggregated_phase = (span[1] if span else MainPhase.NICHT_GESTARTET).value
     progress.aggregated_min_phase = (span[0] if span else MainPhase.NICHT_GESTARTET).value
@@ -1236,8 +1250,9 @@ def _build_aggregation_node(db: Session, project: Project, today: date) -> Aggre
     all of its subprojects, so a superior at any depth spans its leaf descendants.
 
     Leaves carry their own derived phase; intermediate nodes carry a manual phase
-    override (which pins the whole subtree) but never their own observations — the
-    state lives at the leaves. See ``aggregate_tree`` for the aggregation rule.
+    override (which pins the whole subtree) and their own cached phase, which only
+    stands in when no leaf below is known — the state lives at the leaves. See
+    ``aggregate_tree`` for the aggregation rule.
 
     Batched (#89): the subtree, the ProjectProgress rows, the stale-leaf resync
     and the leaf observations are each loaded in a constant number of queries,
@@ -1310,6 +1325,7 @@ def _build_aggregation_node(db: Session, project: Project, today: date) -> Aggre
             leaf_phase=MainPhase.NICHT_GESTARTET,  # unused for intermediate nodes
             leaf_is_known=False,
             manual_override=_enum_or_none(MainPhase, progress.manual_phase_override),
+            own_phase=_own_phase(progress),
             children=[build(child) for child in children],
             project_id=node_project.id,
             name=node_project.name,
