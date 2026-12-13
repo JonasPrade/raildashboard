@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Alert, Badge, Button, Container, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, Container, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -11,10 +11,12 @@ import {
     queryKeys,
     useProgressConflicts,
     useStartProgressRecomputeAll,
+    useUpdateProjectProgress,
 } from "../../shared/api/queries";
 import { apiErrorDetail } from "../../shared/api/client";
 import { TaskProgressIndicator, useImportTask } from "../import-review/shared";
 import {
+    MAIN_PHASE_LABEL,
     SOURCE_LABEL,
     formatAge,
     type MainPhase,
@@ -29,6 +31,71 @@ function sourceLabel(source: string): string {
 
 function percent(value: number): string {
     return `${(value * 100).toFixed(0)} %`;
+}
+
+/**
+ * Only held-back set-backs need a person: an applied one already follows the
+ * newer source (feature-project-progress.md → „Konflikte“, decided 2026-12-13).
+ */
+function openConflicts(rows: ProgressConflictRow[]): ProgressConflictRow[] {
+    return rows.filter((row) => !row.conflict.applied);
+}
+
+function DecisionButtons({ row }: { row: ProgressConflictRow }) {
+    const queryClient = useQueryClient();
+    const update = useUpdateProjectProgress(row.project_id);
+    const { conflict } = row;
+    const newer = conflict.asserted_phase as MainPhase;
+    const older = conflict.contradicted_phase as MainPhase;
+    const today = new Date().toLocaleDateString("de-DE");
+    const newerSource = `${sourceLabel(conflict.source_type)} ${conflict.date_text ?? ""}`.trim();
+
+    const decide = (phase: MainPhase, note: string) =>
+        update.mutate(
+            { manual_phase_override: phase, manual_override_note: note },
+            {
+                onSuccess: () => {
+                    queryClient.invalidateQueries({ queryKey: queryKeys.progressConflicts });
+                    queryClient.invalidateQueries({ queryKey: queryKeys.projects });
+                    notifications.show({
+                        color: "green",
+                        title: "Konflikt entschieden",
+                        message: `${row.project_name}: ${MAIN_PHASE_LABEL[phase]}`,
+                    });
+                },
+                onError: (error) =>
+                    notifications.show({
+                        color: "red",
+                        title: "Entscheidung nicht gespeichert",
+                        message: apiErrorDetail(error, "Unbekannter Fehler."),
+                    }),
+            },
+        );
+
+    return (
+        <Stack gap={4}>
+            <Button
+                size="xs"
+                variant="light"
+                loading={update.isPending}
+                onClick={() =>
+                    decide(newer, `Konflikt entschieden am ${today}: neuere Meldung (${newerSource}) gilt.`)
+                }
+            >
+                Neuere gilt: {MAIN_PHASE_LABEL[newer]}
+            </Button>
+            <Button
+                size="xs"
+                variant="default"
+                loading={update.isPending}
+                onClick={() =>
+                    decide(older, `Konflikt entschieden am ${today}: ältere Angabe gilt, ${newerSource} überholt.`)
+                }
+            >
+                Ältere gilt: {MAIN_PHASE_LABEL[older]}
+            </Button>
+        </Stack>
+    );
 }
 
 function Row({ row }: { row: ProgressConflictRow }) {
@@ -78,15 +145,7 @@ function Row({ row }: { row: ProgressConflictRow }) {
                 <PhaseTag phase={row.computed_phase as MainPhase} />
             </Table.Td>
             <Table.Td>
-                {conflict.applied ? (
-                    <Badge variant="light" color="gray">
-                        übernommen
-                    </Badge>
-                ) : (
-                    <Badge variant="light" color="orange">
-                        zurückgehalten
-                    </Badge>
-                )}
+                <DecisionButtons row={row} />
             </Table.Td>
         </Table.Tr>
     );
@@ -173,8 +232,9 @@ function RecomputeAllCard() {
 
 function ProgressConflictsAdminPageContent() {
     const { data, isLoading } = useProgressConflicts();
-    const rows = data ?? [];
-    const heldBack = rows.filter((r) => !r.conflict.applied).length;
+    const all = data ?? [];
+    const rows = openConflicts(all);
+    const applied = all.length - rows.length;
 
     return (
         <Container size="lg" py="xl">
@@ -182,20 +242,23 @@ function ProgressConflictsAdminPageContent() {
                 <Stack gap={4}>
                     <Title order={1}>Planungsstand · Konflikte</Title>
                     <Text size="sm" c="dimmed">
-                        Projekte, bei denen ein neuerer Bericht eine niedrigere Phase meldet als ältere Angaben
-                        (z. B. FinVe „Bau“, neuer VIB „Vorplanung“). Ist der neuere Bericht mindestens so
-                        vertrauenswürdig wie die älteren Angaben, wird er übernommen, sonst bleibt die höhere Phase
-                        stehen. Aufgelöst wird ein Konflikt im Projekt per Phasen-Override oder manueller
-                        Beobachtung.
+                        Hier stehen nur Fälle, die eine Entscheidung brauchen: Ein neuerer Bericht meldet eine
+                        niedrigere Phase als ältere Angaben (z. B. FinVe „Bau“, neuer VIB „Vorplanung“), ist aber
+                        weniger vertrauenswürdig, deshalb gilt vorerst weiter die höhere Phase. Die Entscheidung
+                        setzt einen Phasen-Override am Projekt; spätere Berichte ändern die Phase dann nicht mehr
+                        von selbst (aufheben im Projekt unter „Bearbeiten“).
                     </Text>
                 </Stack>
 
                 <RecomputeAllCard />
 
-                {heldBack > 0 && (
-                    <Alert color="orange" variant="light">
-                        {heldBack} neuere Meldung(en) wurden zurückgehalten, weil ältere Angaben vertrauenswürdiger
-                        sind – bitte prüfen.
+                {applied > 0 && (
+                    <Alert color="gray" variant="light">
+                        {applied === 1
+                            ? "1 Rückstufung wurde automatisch übernommen"
+                            : `${applied} Rückstufungen wurden automatisch übernommen`}{" "}
+                        (der neuere Bericht ist mindestens so vertrauenswürdig und gilt). Dafür ist nichts zu tun;
+                        sie stehen weiter als Hinweis im jeweiligen Projekt.
                     </Alert>
                 )}
 
@@ -204,7 +267,7 @@ function ProgressConflictsAdminPageContent() {
                         <LoadingState rows={6} />
                     ) : rows.length === 0 ? (
                         <Text size="sm" c="dimmed">
-                            Keine Konflikte.
+                            Keine offenen Konflikte.
                         </Text>
                     ) : (
                         <ResponsiveTable minWidth={760} striped highlightOnHover>
@@ -214,7 +277,7 @@ function ProgressConflictsAdminPageContent() {
                                     <Table.Th>Neuere Meldung</Table.Th>
                                     <Table.Th>Ältere Angaben</Table.Th>
                                     <Table.Th>Planungsstand</Table.Th>
-                                    <Table.Th>Status</Table.Th>
+                                    <Table.Th>Entscheidung</Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>

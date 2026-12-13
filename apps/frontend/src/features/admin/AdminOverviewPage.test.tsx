@@ -21,7 +21,13 @@ vi.mock("../../shared/api/queries", () => ({
     useUnassignedVibEntries: () => list(1),
     useUnassignedGvfgEntries: () => list(0),
     useUnassignedInfraplanEntries: () => list(0),
-    useProgressConflicts: () => list(4),
+    // 4 held back (open) and 2 applied: only the open ones count.
+    useProgressConflicts: () => ({
+        data: [false, false, false, false, true, true].map((applied, i) => ({
+            project_id: i,
+            conflict: { applied },
+        })),
+    }),
     useDraftProjects: () => list(0),
     useWorkerHealth: () => ({ data: { status: "ok" } }),
     useRoutineJobs: () => ({ data: { needs_attention: false, enabled: true } }),
@@ -49,7 +55,7 @@ describe("AdminOverviewPage", () => {
 
         const todo = screen.getByRole("region", { name: "Zu erledigen" });
         expect(within(todo).getByRole("link", { name: /3\s*Einträge ohne Projekt/ })).toHaveAttribute("href", "/admin/unassigned");
-        expect(within(todo).getByRole("link", { name: /4\s*Konflikte/ })).toBeInTheDocument();
+        expect(within(todo).getByRole("link", { name: /4\s*Offene Konflikte/ })).toBeInTheDocument();
     });
 
     it("links the legal tile to its own page with the current state", () => {
