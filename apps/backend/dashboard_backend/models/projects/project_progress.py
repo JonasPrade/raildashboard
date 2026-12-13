@@ -77,6 +77,10 @@ class ProjectProgress(Base):
     # for a project without (non-archived) subprojects. Read by the list views.
     aggregated_phase: Mapped[str | None] = mapped_column(String(40), nullable=True)
     aggregated_is_known: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # Lower end of that span, and how many leaf subprojects have no known state
+    # (the lists show „Vorplanung – Bau · ? 3“).
+    aggregated_min_phase: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    aggregated_unknown_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # --- Manual overrides (win over computed) -------------------------------
     manual_phase_override: Mapped[str | None] = mapped_column(String(40), nullable=True)

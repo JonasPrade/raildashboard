@@ -1,5 +1,6 @@
-"""Lists show a superior project's phase as the detail page does: the upper end
-of the span over its subprojects, not its own row (decided 2026-12-13).
+"""Lists show a superior project's phase as the detail page does: the span over
+its subprojects („Vorplanung – Bau“, one phase when all agree) and how many
+leaves are unknown — not its own row (decided 2026-12-13).
 
 Case: Gäubahn — the parent's own row said Genehmigungsplanung, its Abschnitt
 Nord is in Bau; the detail page showed „Vorplanung – Bau“, the list
@@ -11,7 +12,12 @@ from __future__ import annotations
 import pytest
 
 from dashboard_backend.crud.projects.progress import refresh_date_cache
-from dashboard_backend.mcp.tools.projects import effective_phase_expr, is_known_expr
+from dashboard_backend.mcp.tools.projects import (
+    ProjectFilter,
+    effective_phase_expr,
+    filter_clause,
+    is_known_expr,
+)
 from dashboard_backend.models.projects.project import Project
 from dashboard_backend.models.projects.project_group import ProjectGroup
 from dashboard_backend.models.projects.project_progress import ProjectProgress
@@ -52,9 +58,20 @@ def _refresh(db_session, *projects):
     db_session.commit()
 
 
-def _list_phases(client, group):
+def _list(client, group):
     body = client.get(f"/api/v1/project_groups/{group.id}").json()
-    return {p["name"]: p["headline_phase"] for p in body["projects"]}
+    return {p["name"]: p for p in body["projects"]}
+
+
+def _list_phases(client, group):
+    return {name: p["headline_phase"] for name, p in _list(client, group).items()}
+
+
+def _spans(client, group):
+    return {
+        name: (p["headline_phase_min"], p["headline_phase"], p["unknown_subprojects"])
+        for name, p in _list(client, group).items()
+    }
 
 
 def test_list_shows_the_span_of_the_subprojects(client, db_session, gaeubahn):
@@ -74,6 +91,38 @@ def test_list_shows_the_span_of_the_subprojects(client, db_session, gaeubahn):
     assert "Süd S2" not in rows
 
 
+def test_list_carries_lower_end_and_unknown_count(client, db_session, gaeubahn):
+    _refresh(db_session, gaeubahn["south"], gaeubahn["parent"])
+    spans = _spans(client, gaeubahn["group"])
+    # South: only S1 known (Vorplanung), S2 unknown.
+    assert spans["Abschnitt Süd"] == ("VORPLANUNG", "VORPLANUNG", 1)
+    # Gäubahn: leaves Nord (Bau), S1 (Vorplanung), S2 unknown — counted through South.
+    assert spans["Gäubahn"] == ("VORPLANUNG", "BAU", 1)
+    # A leaf covers one phase and has no unknown count.
+    assert spans["Abschnitt Nord"] == ("BAU", "BAU", None)
+    assert spans["Süd S2"] == (None, None, None)
+
+
+def test_phase_filter_matches_every_phase_in_the_span(db_session, gaeubahn):
+    _refresh(db_session, gaeubahn["south"], gaeubahn["parent"])
+
+    def names(**spec):
+        query = (
+            db_session.query(Project.name)
+            .outerjoin(ProjectProgress, ProjectProgress.project_id == Project.id)
+            .filter(filter_clause(ProjectFilter(field="phase", **spec)))
+        )
+        return {name for (name,) in query}
+
+    # Genehmigungsplanung lies inside Gäubahn's span Vorplanung – Bau.
+    assert names(value="GENEHMIGUNGSPLANUNG") == {"Gäubahn"}
+    assert names(value="BAU") == {"Gäubahn", "Abschnitt Nord"}
+    assert "Gäubahn" in names(value="VORPLANUNG")
+    assert "Gäubahn" not in names(value="IN_BETRIEB")
+    assert "Gäubahn" in names(op="in", value=["IN_BETRIEB", "BAU"])
+    assert "Gäubahn" not in names(op="ne", value="BAU")
+
+
 def test_detail_page_writes_the_same_value(client, db_session, gaeubahn):
     # The detail page re-derives the leaves (here: no observations → unknown)
     # and stores exactly what it shows.
@@ -81,6 +130,9 @@ def test_detail_page_writes_the_same_value(client, db_session, gaeubahn):
     db_session.expire_all()
     row = db_session.query(ProjectProgress).filter_by(project_id=gaeubahn["parent"].id).one()
     assert (row.aggregated_phase, row.aggregated_is_known) == (body["effective_phase"], body["is_known"])
+    lower = body["span_min_phase"] or body["effective_phase"]
+    assert row.aggregated_min_phase == lower
+    assert row.aggregated_unknown_count == body["unknown_subprojects"] == 3  # Nord, S1, S2 — no observations
 
 
 def test_superior_without_known_leaf_is_unknown(client, db_session, gaeubahn):
@@ -91,6 +143,7 @@ def test_superior_without_known_leaf_is_unknown(client, db_session, gaeubahn):
     _refresh(db_session, gaeubahn["south"], gaeubahn["parent"])
     phases = _list_phases(client, gaeubahn["group"])
     assert phases["Gäubahn"] is None  # its own row no longer counts
+    assert _spans(client, gaeubahn["group"])["Gäubahn"] == (None, None, 3)
 
 
 def test_project_without_subprojects_keeps_its_own_row(client, db_session, gaeubahn):

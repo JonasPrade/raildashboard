@@ -13,7 +13,7 @@ from dashboard_backend.schemas.projects.progress_schema import (
     LifecycleStatusLiteral,
     MainPhaseLiteral,
 )
-from dashboard_backend.services.progress_derivation import stored_headline_phase
+from dashboard_backend.services.progress_derivation import stored_headline_span
 from ..utils import nan_to_none
 
 
@@ -277,8 +277,23 @@ class ProjectListItem(BaseModel):
         default=None,
         description=(
             "Headline planning phase from the stored project_progress row "
-            "(manual override, else the cached computed phase). Null when the "
+            "(manual override, else for a superior the upper end of the span over "
+            "its subprojects, else the cached computed phase). Null when the "
             "project has no progress row or its phase is unknown."
+        ),
+    )
+    headline_phase_min: Optional[MainPhaseLiteral] = Field(
+        default=None,
+        description=(
+            "Lower end of the phase span: below headline_phase only for a superior "
+            "whose subprojects are in different phases, else equal to it."
+        ),
+    )
+    unknown_subprojects: Optional[int] = Field(
+        default=None,
+        description=(
+            "Superior projects only: number of leaf subprojects without a known "
+            "planning state. Null for projects without subprojects."
         ),
     )
     lifecycle_status: Optional[LifecycleStatusLiteral] = Field(
@@ -337,16 +352,20 @@ def _progress_summary(project: Any) -> dict[str, Any]:
         progress = state.dict.get("progress")
     if progress is None:
         return {}
-    phase = stored_headline_phase(
+    span = stored_headline_span(
         progress.manual_phase_override,
         progress.computed_phase,
         progress.computed_confidence,
         progress.aggregated_phase,
         progress.aggregated_is_known,
+        progress.aggregated_min_phase,
     )
+    is_superior = progress.manual_phase_override is None and progress.aggregated_phase is not None
     lifecycle = progress.lifecycle_status
     return {
-        "headline_phase": phase.value if phase is not None else None,
+        "headline_phase": span[1].value if span is not None else None,
+        "headline_phase_min": span[0].value if span is not None else None,
+        "unknown_subprojects": (progress.aggregated_unknown_count or 0) if is_superior else None,
         "lifecycle_status": lifecycle if lifecycle in _LIFECYCLE_VALUES else LifecycleStatus.AKTIV.value,
         "construction_start_date": progress.construction_start_date,
         "construction_start_precision": progress.construction_start_precision,

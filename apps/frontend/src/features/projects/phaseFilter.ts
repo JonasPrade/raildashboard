@@ -6,12 +6,22 @@
  * plus `UNBEKANNT` for projects without a known headline phase). An empty or
  * missing param means "no phase filter".
  *
+ * A superior project carries the span over its subprojects
+ * (`headline_phase_min` .. `headline_phase`) and matches every phase within it,
+ * so „Bau“ also finds a project whose subprojects run „Vorplanung – Bau“.
+ *
  * Paused / aborted projects (lifecycle ≠ AKTIV) are filtered by their headline
  * phase like any other project — the lifecycle is an overlay and does not
  * change the phase value (same rule as the backend derivation).
  */
 
-import { MAIN_PHASES, MAIN_PHASE_LABEL, UNKNOWN_LABEL, type MainPhase } from "./components/progress/phaseMeta";
+import {
+    MAIN_PHASES,
+    MAIN_PHASE_LABEL,
+    UNKNOWN_LABEL,
+    mainPhaseIndex,
+    type MainPhase,
+} from "./components/progress/phaseMeta";
 
 /** URL value of the "no known phase" option. */
 export const PHASE_UNKNOWN = "UNBEKANNT";
@@ -59,7 +69,7 @@ export function serializePhaseParam(values: readonly string[]): string | null {
     return normalized.length > 0 ? normalized.join(",") : null;
 }
 
-export type PhaseFilterable = { headline_phase?: string | null };
+export type PhaseFilterable = { headline_phase?: string | null; headline_phase_min?: string | null };
 
 /** The filter bucket a project falls into: its headline phase, or `UNBEKANNT`. */
 export function phaseFilterKey(project: PhaseFilterable): PhaseFilterValue {
@@ -68,7 +78,26 @@ export function phaseFilterKey(project: PhaseFilterable): PhaseFilterValue {
 }
 
 /**
- * Projects whose phase bucket is in `selected`. An empty selection returns the
+ * Every filter bucket a project falls into: each phase of its span (a superior
+ * „Vorplanung – Bau“ is in Vorplanung, Genehmigungsplanung and Bau), a single
+ * phase for any other project, or `UNBEKANNT`.
+ */
+export function phaseFilterKeys(project: PhaseFilterable): PhaseFilterValue[] {
+    const upper = phaseFilterKey(project);
+    if (upper === PHASE_UNKNOWN) return [PHASE_UNKNOWN];
+    const min = project.headline_phase_min;
+    const lower = min && isPhaseFilterValue(min) && min !== PHASE_UNKNOWN ? min : upper;
+    const lo = mainPhaseIndex(lower);
+    const hi = mainPhaseIndex(upper);
+    if (lo > hi) return [upper];
+    return MAIN_PHASES.filter((phase) => {
+        const idx = mainPhaseIndex(phase);
+        return idx >= lo && idx <= hi;
+    });
+}
+
+/**
+ * Projects with any phase bucket in `selected`. An empty selection returns the
  * input unchanged (same array), so memoised consumers do not re-render.
  */
 export function filterProjectsByPhase<T extends PhaseFilterable>(
@@ -77,5 +106,5 @@ export function filterProjectsByPhase<T extends PhaseFilterable>(
 ): T[] {
     if (selected.length === 0) return projects;
     const wanted = new Set<PhaseFilterValue>(selected);
-    return projects.filter((project) => wanted.has(phaseFilterKey(project)));
+    return projects.filter((project) => phaseFilterKeys(project).some((key) => wanted.has(key)));
 }

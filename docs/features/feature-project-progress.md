@@ -347,16 +347,27 @@ berechnen" aufgefrischt. Die ETag-Revalidierung bleibt korrekt, weil der Hash ü
 Payload inklusive Phase gebildet wird. `PATCH /project_groups/{id}` liest die Gruppe nach
 dem Update über denselben Loader neu ein.
 
-**Übergeordnete Projekte** (Entscheidung Jonas 2026-12-13): Die Liste zeigt dieselbe Phase
-wie die Detailseite, also das obere Ende der Spanne über alle Blatt-Unterprojekte, nicht die
-eigene Zeile. Dafür cacht `project_progress` am Elternprojekt `aggregated_phase` und
-`aggregated_is_known` (NULL ohne nicht archivierte Unterprojekte). Gefüllt wird der Cache aus
-den gecachten Headlines der Kinder bei jeder Neuberechnung eines Unterprojekts (über
-`refresh_ancestor_date_caches`), beim Gesamtlauf (tiefste Ebene zuerst) und beim Öffnen der
-Detailseite (dort aus der frischen Aggregation). `stored_headline_phase` und die SQL-Ausdrücke
-der MCP-Tools (`effective_phase_expr`, `is_known_expr`) lesen: Override, sonst
-`aggregated_phase` (unbekannt, wenn kein Blatt bekannt ist), sonst `computed_phase`. Nach
-dem Deploy füllt `scripts/recompute_progress.py` den Cache für alle Elternprojekte.
+**Übergeordnete Projekte** (Entscheidung Jonas 2026-12-13, zweite Runde am selben Tag):
+Liste, Kartenpopup und Phasenfilter zeigen wie die Detailseite die **Spanne** über alle
+Blatt-Unterprojekte, nicht die eigene Zeile — „Vorplanung – Bau“, bei gleicher Phase aller
+bekannten Unterprojekte nur diese eine („Vorplanung“, nie „Vorplanung – Vorplanung“). Haben
+Blatt-Unterprojekte keinen bekannten Stand, steht daneben „? n“ (n = Anzahl, Tooltip
+„n Unterprojekte ohne bekannten Planungsstand“). Ein manueller Override am Oberprojekt
+setzt wie bisher eine einzige Phase und blendet „? n“ aus.
+
+Dafür cacht `project_progress` am Elternprojekt `aggregated_phase` (oberes Ende),
+`aggregated_min_phase` (unteres Ende), `aggregated_is_known` und `aggregated_unknown_count`
+(NULL ohne nicht archivierte Unterprojekte; Migrationen `20261213001`, `20261213002`).
+Gefüllt wird der Cache aus den gecachten Werten der Kinder bei jeder Neuberechnung eines
+Unterprojekts (über `refresh_ancestor_date_caches`), beim Gesamtlauf (tiefste Ebene zuerst)
+und beim Öffnen der Detailseite (dort aus der frischen Aggregation, `aggregate_tree` zählt
+`unknown_leaves`). `stored_headline_span` liefert (unten, oben); `ProjectListItem` trägt
+`headline_phase` (oben), `headline_phase_min` (unten) und `unknown_subprojects`, die
+Fortschritts-Antwort `unknown_subprojects`. Der Phasenfilter (Web `phaseFilterKeys`, MCP
+`list_projects` über `phase_span_exprs`) trifft ein Oberprojekt bei **jeder** Phase innerhalb
+der Spanne; MCP-Einträge tragen `phase_span` (nur bei abweichenden Enden) und
+`unknown_subprojects`. Sortiert wird nach dem oberen Ende. Nach dem Deploy füllt
+„Alle Projekte neu berechnen“ (bzw. `scripts/recompute_progress.py`) den Cache.
 
 **Frontend.**
 
@@ -377,7 +388,8 @@ dem Deploy füllt `scripts/recompute_progress.py` den Cache für alle Elternproj
   einem Punkt, der Zähler „x von y Projekten" erscheint über der Karte); Listenansicht in der
   Filterzeile neben Projektgruppe und Suche (bricht bei 360 px auf eine eigene Zeile um).
 - **Phasen-Badge** in der `ProjectCard` der Listenansicht (`PhaseBadge.tsx`): Palette
-  `MAIN_PHASE_COLOR` wie `SubprojectsTable`, „Unbekannt" als grauer Outline-Badge.
+  `MAIN_PHASE_COLOR` wie `SubprojectsTable`, „Unbekannt" als grauer Outline-Badge; bei
+  Oberprojekten die Spanne (`phaseSpanLabel`) und ggf. ein grauer Badge „? n“.
 - Filterlogik als reine, mit Vitest getestete Helfer in `features/projects/phaseFilter.ts`
   (`parsePhaseParam`, `serializePhaseParam`, `filterProjectsByPhase`, `phaseFilterOptions`).
 

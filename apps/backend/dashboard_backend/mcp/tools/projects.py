@@ -18,7 +18,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import String, and_, cast, exists, func, not_, or_, select
+from sqlalchemy import String, and_, case, cast, exists, func, not_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from dashboard_backend.crud.changelog import (
@@ -76,6 +76,7 @@ from dashboard_backend.models.infraplan import (
 from dashboard_backend.models.associations.text_to_project import TextToProject
 from dashboard_backend.models.projects.project import Project
 from dashboard_backend.models.projects.project_group import ProjectGroup
+from dashboard_backend.models.projects.progress_enums import MainPhase
 from dashboard_backend.models.projects.project_progress import ProjectProgress
 from dashboard_backend.models.projects.project_text import ProjectText
 from dashboard_backend.schemas.projects import ProjectGroupCreate, ProjectSchema
@@ -191,6 +192,63 @@ def effective_phase_expr():
         ProjectProgress.manual_phase_override,
         ProjectProgress.aggregated_phase,
         ProjectProgress.computed_phase,
+    )
+
+
+def _phase_rank(column):
+    """Order index of a MainPhase column (NULL stays NULL)."""
+    return case({phase.value: phase.order for phase in MainPhase}, value=column)
+
+
+def phase_span_exprs():
+    """(lower, upper) phase a project covers: a superior its span over the leaf
+    subprojects (lower end falls back to the upper one until recomputed),
+    an override or a leaf its single phase."""
+    upper = effective_phase_expr()
+    lower = case(
+        (ProjectProgress.manual_phase_override.isnot(None), ProjectProgress.manual_phase_override),
+        else_=func.coalesce(
+            ProjectProgress.aggregated_min_phase,
+            ProjectProgress.aggregated_phase,
+            ProjectProgress.computed_phase,
+        ),
+    )
+    return lower, upper
+
+
+def _phase_in_span(phase: str):
+    lower, upper = phase_span_exprs()
+    rank = MainPhase(phase).order
+    return and_(_phase_rank(lower) <= rank, _phase_rank(upper) >= rank)
+
+
+def _phase_span_field() -> FilterField:
+    values = get_args(MainPhaseLiteral)
+
+    def normalize(value: Any) -> str:
+        text = _as_text(value).upper()
+        if text not in values:
+            raise ToolError(f"Ungültiger Wert '{value}'. Erlaubt: {', '.join(values)}")
+        return text
+
+    def clause(op: str, value: Any):
+        if op == "in":
+            if not isinstance(value, list) or not value:
+                raise ToolError("Für 'in' wird eine nicht-leere Liste erwartet.")
+            return or_(*(_phase_in_span(normalize(v)) for v in value))
+        match = _phase_in_span(normalize(value))
+        if op == "eq":
+            return match
+        return or_(effective_phase_expr().is_(None), not_(match))
+
+    return FilterField(
+        "phase",
+        "enum",
+        "Planning phase (cached headline; manual override wins). A superior project "
+        "matches every phase within the span of its subprojects.",
+        _ENUM_OPS,
+        clause,
+        values,
     )
 
 
@@ -573,7 +631,6 @@ def date_open_expr():
 
 
 def _build_filter_fields() -> dict[str, FilterField]:
-    effective_phase = effective_phase_expr()
     fields = [
         _text_field("name", Project.name, "Project name"),
         _text_field("project_number", Project.project_number, "Project number"),
@@ -583,12 +640,7 @@ def _build_filter_fields() -> dict[str, FilterField]:
             "Flagged as a line closure (Stilllegung); an unset flag counts as false",
             lambda v: func.coalesce(Project.closure, False) == v,
         ),
-        _enum_field(
-            "phase",
-            effective_phase,
-            get_args(MainPhaseLiteral),
-            "Planning phase (cached headline; manual override wins)",
-        ),
+        _phase_span_field(),
         _enum_field(
             "lifecycle_status",
             func.coalesce(ProjectProgress.lifecycle_status, "AKTIV"),
@@ -755,7 +807,10 @@ def list_projects(
       "Teilmaßnahme 3" apart without get_project per project
     - project_group: id, short name or name of a project group (case-insensitive,
       see list_project_groups); a list matches projects in all of the groups
-    - phase: planning phase (cached headline; manual override wins)
+    - phase: planning phase (cached headline; manual override wins). A superior
+      project matches every phase within the span of its subprojects; its entry
+      then carries ``phase_span`` [lower, upper] (only when they differ) and
+      ``unknown_subprojects`` (leaf subprojects without a known state)
     - superior_project_id: only direct subprojects of this project
     - is_known: true = the planning state is backed by an observation or an
       override; false = unknown (``phase`` then shows the NICHT_GESTARTET fallback)
@@ -791,7 +846,7 @@ def list_projects(
     get_principal(ctx)
     limit = max(1, min(limit, MAX_LIMIT))
     offset = max(0, offset)
-    effective_phase = effective_phase_expr()
+    lower_phase, effective_phase = phase_span_exprs()
     known = is_known_expr()
     with tool_session(ctx) as db:
         query = (
@@ -799,6 +854,9 @@ def list_projects(
                 Project,
                 effective_phase,
                 known,
+                lower_phase,
+                ProjectProgress.manual_phase_override,
+                ProjectProgress.aggregated_unknown_count,
                 ProjectProgress.construction_start_date,
                 ProjectProgress.construction_start_precision,
                 ProjectProgress.commissioning_date,
@@ -864,13 +922,30 @@ def list_projects(
             "limit": limit,
             "projects": [
                 _with_archive(
-                    _project_summary(project, row_phase, bool(row_known), with_description, tuple(dates)),
+                    _with_span(
+                        _project_summary(project, row_phase, bool(row_known), with_description, tuple(dates)),
+                        row_lower,
+                        row_override,
+                        row_unknown,
+                    ),
                     project,
                     archived != "exclude",
                 )
-                for project, row_phase, row_known, *dates in rows
+                for project, row_phase, row_known, row_lower, row_override, row_unknown, *dates in rows
             ],
         }
+
+
+def _with_span(
+    summary: dict[str, Any], lower: str | None, override: str | None, unknown: int | None
+) -> dict[str, Any]:
+    """A superior's span over its subprojects (only when they differ) and how
+    many leaf subprojects have no known state."""
+    if override is None and unknown is not None:
+        if summary.get("is_known") and lower and lower != summary.get("phase"):
+            summary["phase_span"] = [lower, summary["phase"]]
+        summary["unknown_subprojects"] = unknown
+    return summary
 
 
 def _with_archive(summary: dict[str, Any], project: Project, show: bool) -> dict[str, Any]:

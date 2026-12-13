@@ -6,6 +6,7 @@ import {
     MAIN_PHASE_LABEL,
     UNKNOWN_LABEL,
     mainPhaseIndex,
+    phaseSpanLabel,
     type LifecycleStatus,
     type MainPhase,
     visiblePhases,
@@ -52,7 +53,7 @@ export default function ProgressMini({ projectId }: { projectId: number }) {
     let caption: string;
     if (progress.is_superior) {
         if (isSpan) {
-            caption = `Unterprojekte: ${MAIN_PHASE_LABEL[spanMin as MainPhase]} – ${MAIN_PHASE_LABEL[spanMax as MainPhase]}`;
+            caption = `Unterprojekte: ${phaseSpanLabel(spanMin as MainPhase, spanMax as MainPhase)}`;
         } else if (progress.is_overridden) {
             caption = MAIN_PHASE_LABEL[effectivePhase];
         } else {
@@ -104,6 +105,7 @@ export default function ProgressMini({ projectId }: { projectId: number }) {
                 </Text>
                 <Text size="xs" c={dimmed ? "dimmed" : undefined} style={{ lineHeight: 1.2 }}>
                     {caption}
+                    {progress.is_superior && progress.unknown_subprojects > 0 ? ` · ? ${progress.unknown_subprojects}` : ""}
                     {dimmed ? ` · ${LIFECYCLE_LABEL[lifecycle]}` : ""}
                 </Text>
             </Group>

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Badge, Group } from "@mantine/core";
+import { Badge, Group, Tooltip } from "@mantine/core";
 
 import { SwatchTag } from "../../../../shared/ui/SwatchTag";
 import {
@@ -9,6 +9,8 @@ import {
     MAIN_PHASES,
     UNKNOWN_LABEL,
     UNKNOWN_PHASE_COLOR,
+    phaseSpanLabel,
+    unknownSubprojectsLabel,
     type LifecycleStatus,
     type MainPhase,
 } from "./phaseMeta";
@@ -16,6 +18,10 @@ import {
 type Props = {
     /** Headline phase; null/unknown values render the "Unbekannt" badge. */
     phase: string | null | undefined;
+    /** Lower end of a superior's span; below `phase` renders „Vorplanung – Bau“. */
+    phaseMin?: string | null;
+    /** Superior only: leaf subprojects without a known state, shown as „? n“. */
+    unknownSubprojects?: number | null;
     lifecycle?: string | null;
 };
 
@@ -53,17 +59,29 @@ export function PhaseTag({
 
 /**
  * Compact planning-phase badge for overview cards. Same tag as the
- * SubprojectsTable; a paused/aborted project gets a second grey lifecycle badge
- * (the lifecycle never changes the phase itself).
+ * SubprojectsTable; a superior shows the span over its subprojects (one phase
+ * when all agree) and „? n“ for subprojects without a known state; a
+ * paused/aborted project gets a second grey lifecycle badge (the lifecycle
+ * never changes the phase itself).
  */
-export default function PhaseBadge({ phase, lifecycle }: Props) {
+export default function PhaseBadge({ phase, phaseMin, unknownSubprojects, lifecycle }: Props) {
     const paused = lifecycle === "PAUSIERT" || lifecycle === "ABGEBROCHEN";
+    const lower = isMainPhase(phase) && isMainPhase(phaseMin) ? phaseMin : null;
     return (
         <Group gap={4} wrap="wrap">
             {isMainPhase(phase) ? (
-                <PhaseTag phase={phase} dimmed={paused} />
+                <PhaseTag phase={phase} dimmed={paused}>
+                    {lower ? phaseSpanLabel(lower, phase) : undefined}
+                </PhaseTag>
             ) : (
                 <PhaseTag phase={null}>{UNKNOWN_LABEL}</PhaseTag>
+            )}
+            {!!unknownSubprojects && unknownSubprojects > 0 && (
+                <Tooltip label={unknownSubprojectsLabel(unknownSubprojects)} withArrow>
+                    <Badge size="sm" variant="outline" color="gray" aria-label={unknownSubprojectsLabel(unknownSubprojects)}>
+                        ? {unknownSubprojects}
+                    </Badge>
+                </Tooltip>
             )}
             {paused && (
                 <Badge size="sm" variant="outline" color="gray">
