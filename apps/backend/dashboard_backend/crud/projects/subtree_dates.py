@@ -177,12 +177,21 @@ def load_subtree_dates(
     pfas_by_project: dict[int, dict[int, _Pfa]] = {}
     # PFA id → subproject it is assigned to (VibPfaEntry.project_id), if any.
     pfa_owner: dict[int, int | None] = {}
+    # The entry link reaches only the sections assigned to no project: an
+    # assigned section belongs to its project (and that project's ancestors via
+    # the subtree). Otherwise a VIB entry linked to several projects (e.g. „Ausbau
+    # von Knoten“ → Berlin, Dresden, Halle/Leipzig, Magdeburg) hands every
+    # project the sections of the others — the same rule the derivation applies.
     linked = (
         db.query(VibPfaEntry, VibReport, vib_entry_project.c.project_id)
         .join(VibEntry, VibEntry.id == VibPfaEntry.vib_entry_id)
         .outerjoin(VibReport, VibReport.id == VibEntry.vib_report_id)
         .join(vib_entry_project, vib_entry_project.c.vib_entry_id == VibEntry.id)
-        .filter(vib_entry_project.c.project_id.in_(all_ids), VibEntry.confirmed.is_(True))
+        .filter(
+            vib_entry_project.c.project_id.in_(all_ids),
+            VibEntry.confirmed.is_(True),
+            VibPfaEntry.project_id.is_(None),
+        )
         .all()
     )
     assigned = (

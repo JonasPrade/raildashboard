@@ -56,6 +56,13 @@ mehr offen ist. **Im Zweifel wird die Inbetriebnahme nach hinten gezogen.**
   ohne Teilprojekte. Abschnitte zählen nur, solange ihr Projekt nicht als „In Betrieb“ gilt;
   ein Blatt, das selbst offen ist, zählt einmal als Ganzes.
 
+**Welche Abschnitte zu einem Projekt gehören:** Ein PFA-Abschnitt, der einem Projekt
+zugeordnet ist, gehört diesem Projekt und seinen Oberprojekten, sonst keinem. Über die
+Verknüpfung des VIB-Vorhabens erreichen ein Projekt nur die Abschnitte ohne Zuordnung. Sonst
+bekäme bei einem Vorhaben mit mehreren Projekten (VIB „Ausbau von Knoten“ → Berlin, Dresden,
+Halle/Leipzig, Magdeburg) jedes Projekt die Abschnitte der anderen, etwa den Baubeginn
+25.04.2001 des ESTW Magdeburg. Seit 2026-12-13; die Ableitung der Beobachtungen las schon so.
+
 **Inbetriebnahme mit offenen Teilen** (Reihenfolge, EK-055/056):
 
 1. Ein **manueller** erwarteter Termin am Projekt gewinnt immer, wie bisher.

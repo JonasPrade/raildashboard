@@ -203,3 +203,69 @@ def test_open_pfa_section_holds_a_leaf_open(client, db_session):
     # The section of 12/2024 is a past partial commissioning.
     (part,) = [m for m in row["milestones"] if m["kind"] == "PART_IBN"]
     assert part["date"].startswith("2024-12")
+
+
+def test_shared_vib_entry_keeps_sections_with_their_project(client, db_session):
+    """One VIB entry linked to two parents („Ausbau von Knoten“): a section
+    assigned to a subproject of one parent never reaches the other parent."""
+
+    group = ProjectGroup(name="Knoten Test", short_name="KT")
+    halle = Project(name="Knoten Halle/Leipzig")
+    magdeburg = Project(name="Knoten Magdeburg")
+    db_session.add_all([halle, magdeburg])
+    db_session.flush()
+    halle_stage = Project(name="Knoten Halle 2. Ausbaustufe", superior_project_id=halle.id)
+    estw = Project(name="ESTW Magdeburg", superior_project_id=magdeburg.id)
+    db_session.add_all([halle_stage, estw])
+    db_session.flush()
+    group.projects = [halle, magdeburg]
+    db_session.add(group)
+    report = VibReport(year=2024)
+    db_session.add(report)
+    db_session.flush()
+    entry = VibEntry(
+        vib_report_id=report.id,
+        vib_section="B.4.1.11",
+        vib_name_raw="Ausbau von Knoten",
+        projects=[halle, magdeburg],
+        confirmed=True,
+    )
+    db_session.add(entry)
+    db_session.flush()
+    db_session.add_all(
+        [
+            VibPfaEntry(
+                vib_entry_id=entry.id,
+                project_id=estw.id,
+                nr_pfa=None,
+                datum_pfb="vor 2001",
+                baubeginn="25.04.2001",
+                inbetriebnahme="21.03.2004",
+            ),
+            VibPfaEntry(
+                vib_entry_id=entry.id,
+                project_id=halle_stage.id,
+                nr_pfa="1",
+                datum_pfb="21.05.2014",
+                baubeginn="05/2014",
+                inbetriebnahme="11/2015",
+            ),
+        ]
+    )
+    db_session.add_all(
+        [
+            ProjectProgress(project_id=halle_stage.id, computed_phase="IN_BETRIEB", computed_confidence=0.6),
+            ProjectProgress(project_id=estw.id, computed_phase="IN_BETRIEB", computed_confidence=0.6),
+        ]
+    )
+    db_session.commit()
+
+    body = client.get(f"/api/v1/project_groups/{group.id}/timeline").json()
+    rows = {r["name"]: r for r in body["items"]}
+    halle_row = rows["Knoten Halle/Leipzig"]
+    starts = [
+        m["date"]
+        for m in halle_row["milestones"]
+        if m["kind"] == "PHASE" and m["phase"] == "BAU"
+    ]
+    assert starts and all(not d.startswith("2001") for d in starts)
