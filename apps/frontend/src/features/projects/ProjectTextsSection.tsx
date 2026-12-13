@@ -19,7 +19,7 @@ import {
 } from "@mantine/core";
 import { Check, Eye, FileImage, FileSpreadsheet, FileText, Lock, Paperclip } from "lucide-react";
 import { openConfirmModal } from "../../shared/ui/confirmModal";
-import { ExternalLinkButton } from "../../shared/ui/ExternalLinkButton";
+import { SourceLink } from "../../shared/ui/SourceLink";
 import { notifications } from "@mantine/notifications";
 
 import {
@@ -825,7 +825,7 @@ function TextCard({ projectText, canEdit, projectId }: TextCardProps) {
                         </Text>
                     )}
                     {projectText.weblink && (
-                        <ExternalLinkButton url={projectText.weblink} />
+                        <SourceLink url={projectText.weblink} />
                     )}
                     <AttachmentList
                         attachments={projectText.attachments}
