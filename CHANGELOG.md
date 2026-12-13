@@ -11,6 +11,9 @@ entries from **[Unreleased]** into a dated version section when cutting a versio
 
 ## [Unreleased]
 
+### Fixed
+- **No „Planfeststellung läuft“ without a PFB date, and no sections of shared VIB entries on every project.** A PFA row whose PFB cell names no date („offen“) produced a running PF procedure (Fernbahntunnel Frankfurt showed „PF läuft“); it now yields no PF observation, only an expected PFB („vsl. 2026“) counts as running. Unassigned rows of a VIB entry linked to several projects (VIB 2021–2023 „Ausbau von Knoten“) were rendered on all of them, so Knoten Frankfurt carried Hamburg and Mannheim decisions; they now reach no project until assigned. No migration. After the deploy run `docker compose exec backend python scripts/recompute_progress.py` once.
+
 ### Changed
 - **Lists show a parent project's phase as the detail page does.** The list, map, phase filter and MCP `list_projects` used the parent's own row (Gäubahn: „Genehmigungsplanung“) while the detail page showed the span over its subprojects („Vorplanung – Bau“). `project_progress` now caches `aggregated_phase` / `aggregated_is_known` (upper end of the span) on the parent, refreshed whenever a subproject is recomputed and when the detail page is opened. Migration `20261213001` (expand only, two nullable columns). After the deploy run `docker compose exec backend python scripts/recompute_progress.py` once to fill the cache for all parents.
 - **Cost block names the kind of every figure and marks incomplete sums.** The Infraplan figure reads „Gesamtkostenprognose (GWU, …)“, „Gesamtkosten (Länderangabe, …)“ or „GWU und Länderangaben“ for a mixed sub-project sum; the FinVe figure says „FinVe-Bundesanteil“. A parent's sum over sub-projects where not every direct sub-project has a cost in the newest year is shown as „mind. …“ with „Summe aus n von m Teilprojekten“. `cost_forecast` gains `cost_kind`, `is_partial`, `subprojects_with_cost`, `subprojects_total`. No migration.

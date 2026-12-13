@@ -61,3 +61,46 @@ def test_leaf_under_construction_with_vsl_commissioning(client, db_session):
     db_session.commit()
     body = client.get(f"/api/v1/projects/{leaf.id}/progress").json()
     assert body["computed_phase"] == "BAU"
+
+
+def test_unassigned_section_of_shared_entry_reaches_no_project(db_session):
+    """An entry linked to several projects („Ausbau von Knoten“): a section no
+    one has assigned belongs to none of them — a Hamburg PFB must not show up
+    on Knoten Frankfurt. With a single linked project it still renders there."""
+
+    frankfurt = Project(name="Knoten Frankfurt")
+    hamburg = Project(name="Knoten Hamburg")
+    solo = Project(name="Knoten Solo")
+    db_session.add_all([frankfurt, hamburg, solo])
+    report = VibReport(year=2023)
+    db_session.add(report)
+    db_session.flush()
+    shared = VibEntry(vib_report_id=report.id, vib_section="B.4.1.35", vib_name_raw="Ausbau von Knoten",
+                      projects=[frankfurt, hamburg], confirmed=True)
+    single = VibEntry(vib_report_id=report.id, vib_section="B.4.1.36", vib_name_raw="Knoten Solo",
+                      projects=[solo], confirmed=True)
+    db_session.add_all([shared, single])
+    db_session.flush()
+    db_session.add_all(
+        [
+            VibPfaEntry(vib_entry_id=shared.id, project_id=None,
+                        abschnitt_label="Seehafenhinterlandverkehr II", datum_pfb="08.03.2013"),
+            VibPfaEntry(vib_entry_id=single.id, project_id=None, nr_pfa="1", datum_pfb="08.03.2013"),
+        ]
+    )
+    db_session.commit()
+
+    for project in (frankfurt, hamburg, solo):
+        sync_derived_observations(db_session, project.id)
+    db_session.commit()
+
+    def pf_rows(project):
+        return (
+            db_session.query(ProgressObservation)
+            .filter(ProgressObservation.project_id == project.id, ProgressObservation.track == "PF")
+            .all()
+        )
+
+    assert pf_rows(frankfurt) == []
+    assert pf_rows(hamburg) == []
+    assert [o.asserted_state for o in pf_rows(solo)] == ["ABGESCHLOSSEN"]

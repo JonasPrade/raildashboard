@@ -159,6 +159,13 @@ einem **Blatt-Unterprojekt** zugeordnet (1:1, nullable, `SET NULL`):
     ausstehenden Baubeginn, solange noch kein Abschnitt baut; `IN_BETRIEB` zur spätesten
     ausstehenden Inbetriebnahme (Jahr → Fahrplanwechsel 12/JJJJ).
   - PF-Spur je Abschnitt: `ABGESCHLOSSEN` nur bei erreichtem PFB, ein „vsl.“-PFB → `LAEUFT`.
+    Ein PFB ohne Termin („offen“, leer) heißt nur „noch kein Beschluss“ und trägt **nichts**
+    zur PF-Spur bei (nicht `LAEUFT`; Regression Fernbahntunnel Frankfurt, 13.12.2026).
+  - **Nicht zugeordnete Abschnitte eines geteilten Eintrags** (VIB-Eintrag mit mehreren
+    verknüpften Projekten, z. B. „Ausbau von Knoten“) gehören keinem dieser Projekte und
+    erzeugen keine Beobachtung; erst die Zuordnung zu einem (Teil-)Projekt bringt sie dort
+    ein. Ist der Eintrag nur einem Projekt verknüpft, gilt ein freier Abschnitt weiter für
+    dieses Projekt.
 - **Routing:** Beim Sync eines Unterprojekts werden die ihm zugeordneten PFAs
   (`project_id == self`) direkt ausgewertet — unabhängig davon, an welches Projekt der
   übergeordnete VIB-Eintrag verknüpft ist. So liegt der Status am Blatt.
@@ -864,7 +871,7 @@ BVWP-Schätzungen.
 
 - **Materialisierung** (`services/progress_materialization.py`, rein/unit-getestet):
   VIB-Status → stärkste MAIN-Untergrenze; PFA → PF-Spur (erreichtes `datum_pfb` → ABGESCHLOSSEN,
-  sonst LAEUFT); reguläre FinVe → MAIN = Bau. **Sammel-FinVe**: Phase aus der Leistungsphase
+  erwartetes → LAEUFT, ohne Termin → nichts); reguläre FinVe → MAIN = Bau. **Sammel-FinVe**: Phase aus der Leistungsphase
   im Namen (`parse_sammel_finve_phase`: Lph 1/2 → VORPLANUNG, Lph 3/4 → GENEHMIGUNGSPLANUNG;
   **nicht** auf EKrG-Nummern wie „3/2010" triggern), sonst manuelle Zuordnung über
   `finve.progress_phase` (Admin-Seite „Sammel-FinVe Phasen"); ohne erkennbare/zugeordnete

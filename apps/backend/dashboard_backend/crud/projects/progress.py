@@ -576,6 +576,21 @@ def sync_derived_observations_bulk(
         )
         .all()
     )
+    # How many projects each entry is linked to (over all projects, not only
+    # ``project_ids``): sections of an entry shared by several projects that no
+    # one has assigned cannot be attributed — they must not land on every
+    # linked project (e.g. Hamburg sections on Knoten Frankfurt).
+    entry_ids = {entry.id for entry, _ in vib_rows}
+    links_per_entry: dict[int, int] = (
+        dict(
+            db.query(vib_entry_project.c.vib_entry_id, func.count())
+            .filter(vib_entry_project.c.vib_entry_id.in_(entry_ids))
+            .group_by(vib_entry_project.c.vib_entry_id)
+            .all()
+        )
+        if entry_ids
+        else {}
+    )
     for entry, project_id in vib_rows:
         report = entry.report
         # Use the authoritative report ``year`` (year-end), not ``report_date``:
@@ -586,7 +601,8 @@ def sync_derived_observations_bulk(
         # subproject (materialised by the assigned-PFA pass below). Here we only
         # render the PF track for the *unassigned* sections, and we suppress the
         # flattened entry-level MAIN once any section has been split out — the
-        # parent then aggregates via its children's span.
+        # parent then aggregates via its children's span. Unassigned sections of
+        # an entry linked to several projects belong to none of them.
         has_assigned_pfa = any(pfa.project_id is not None for pfa in entry.pfa_entries)
         pfas = [
             PfaInput(
@@ -598,7 +614,7 @@ def sync_derived_observations_bulk(
                 inbetriebnahme=pfa.inbetriebnahme,
             )
             for pfa in entry.pfa_entries
-            if pfa.project_id is None
+            if pfa.project_id is None and links_per_entry.get(entry.id, 1) <= 1
         ]
         if pfa_has_pf_evidence(pfas):
             pf_evidence_projects.add(project_id)
