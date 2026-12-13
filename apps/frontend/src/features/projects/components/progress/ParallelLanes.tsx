@@ -5,7 +5,7 @@ import { PARALLEL_STATE_LABEL, type ParallelState } from "./phaseMeta";
 import { formatDate } from "../../../../shared/format";
 import { LANE_STATE_COLOR } from "../../../../shared/theme/semanticColors";
 import { SwatchTag } from "../../../../shared/ui/SwatchTag";
-import { ExternalLinkButton } from "../../../../shared/ui/ExternalLinkButton";
+import { SourceLink } from "../../../../shared/ui/SourceLink";
 
 type Link = { url: string; comment?: string | null };
 
@@ -58,7 +58,7 @@ function Lane({
             {(validLinks.length > 0 || text) && (
                 <Stack gap={6} pl={8}>
                     {validLinks.map((l, i) => (
-                        <ExternalLinkButton key={i} url={l.url} label={l.comment?.trim() || undefined} />
+                        <SourceLink key={i} url={l.url} label={l.comment?.trim() || undefined} />
                     ))}
                     {text && (
                         <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
