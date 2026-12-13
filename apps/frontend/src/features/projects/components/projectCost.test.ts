@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FinveWithBudgets, GvfgProjectEntry } from "../../../shared/api/queries";
-import { committedFinveMio, gvfgAidMio } from "./projectCost";
+import { committedFinveMio, forecastCoverage, gvfgAidMio } from "./projectCost";
 
 function finve(overrides: Partial<FinveWithBudgets>): FinveWithBudgets {
     return { id: 1, is_sammel_finve: false, budgets: [], ...overrides } as FinveWithBudgets;
@@ -64,5 +64,23 @@ describe("gvfgAidMio", () => {
     it("is null without any aid", () => {
         expect(gvfgAidMio([gvfg("K1", 2025, [7], null, "5")], 7)).toBeNull();
         expect(gvfgAidMio([], 7)).toBeNull();
+    });
+});
+
+describe("forecastCoverage", () => {
+    it("leaves a project's own figure unqualified", () => {
+        expect(forecastCoverage({ from_subprojects: false })).toEqual({ prefix: "", badge: null });
+    });
+
+    it("names a complete sub-project sum", () => {
+        expect(
+            forecastCoverage({ from_subprojects: true, is_partial: false, subprojects_with_cost: 3, subprojects_total: 3 }),
+        ).toEqual({ prefix: "", badge: "Summe der Teilprojekte" });
+    });
+
+    it("marks an incomplete sum as a lower bound", () => {
+        expect(
+            forecastCoverage({ from_subprojects: true, is_partial: true, subprojects_with_cost: 2, subprojects_total: 5 }),
+        ).toEqual({ prefix: "mind. ", badge: "Summe aus 2 von 5 Teilprojekten" });
     });
 });

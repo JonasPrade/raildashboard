@@ -323,11 +323,21 @@ automatisch.
     **alle** Projekte, auch reine GVFG-Elternprojekte);
   - Sammel-GWU und Verweise zählen **einmal**, beim tragenden Eintrag (Deduplizierung
     über die Eintrags-ID).
-  - Beschriftung: „Gesamtkostenprognose (Infraplan 2026)“; bei GVFG „Gesamtkosten
-    (Länderangabe, Infraplan 2026)“. Fußnoten als Tooltip hinter einem „?“-Symbol neben
-    der Beschriftung, nicht hochgestellt an der Zahl.
+  - Beschriftung nennt die **Kostenart** (Entscheidung Jonas 2026-12-13, „Kostenart +
+    mindestens“): „Gesamtkostenprognose (GWU, Infraplan 2026)“; bei GVFG „Gesamtkosten
+    (Länderangabe, Infraplan 2026)“; eine Teilprojektsumme über beide Arten „Gesamtkostenprognose
+    (GWU und Länderangaben, Infraplan 2026)“. API: `cost_kind` = `GWU` | `GESAMTKOSTEN` |
+    `GEMISCHT`. Fußnoten als Tooltip hinter einem „?“-Symbol neben der Beschriftung, nicht
+    hochgestellt an der Zahl.
+  - **„mindestens“ bei unvollständiger Teilprojektsumme:** Ein direktes (nicht archiviertes)
+    Teilprojekt gilt als abgedeckt, wenn ein Projekt seines Teilbaums im jüngsten Jahrgang
+    einem Eintrag mit Kosten zugeordnet ist. Fehlt eines, steht vor der Zahl „mind.“, das
+    Badge heißt „Summe aus n von m Teilprojekten“ statt „Summe der Teilprojekte“. Die Summe
+    wird trotzdem gezeigt (Grundsatz „Elternprojekte aggregieren immer“, mit Hinweis). API:
+    `is_partial`, `subprojects_with_cost`, `subprojects_total`.
 - **Vom Bund zugesichert** — daneben die FinVe-Mittel aus dem Haushalt (bestehende
-  Daten, nur neu beschriftet und in denselben Block gezogen). Bei übergeordneten
+  Daten, nur neu beschriftet und in denselben Block gezogen). Die Beschriftung nennt die
+  Kostenart „FinVe-Bundesanteil“ (2026-12-13). Bei übergeordneten
   Projekten zählen die FinVe **aller** Teilprojekte mit (jede FinVe einmal, auch wenn
   mehrere Teilprojekte sie tragen); die Beschriftung nennt, wie viele davon aus
   Teilprojekten stammen. Quelle: `GET /projects/{id}/finves?include_subprojects=true`.
@@ -338,6 +348,9 @@ automatisch.
   Wert neben der FinVe, ohne FinVe an deren Stelle) — die Finanzhilfen der ∑-Zeile, je Schlüssel die jüngste
   Ausgabe, eigene Vorhaben (ohne eigene die der Teilprojekte, nie beide addiert). Ohne
   Infraplan-Zahl steht der Block trotzdem, mit den GVFG-Gesamtkosten als Kopfzahl.
+- **Offen (Folgeschritt):** Der InvKG-Höchstbetrag (Förderhöchstbetrag nach
+  Investitionsgesetz Kohleregionen) liegt nur als Projekttext vor, nicht als Feld; er
+  erscheint deshalb noch nicht als eigene Kostenart im Kostenblock.
 - **Kein Deckungsgrad** — andere Organisationen finanzieren mit, ein Verhältnis wäre
   irreführend.
 

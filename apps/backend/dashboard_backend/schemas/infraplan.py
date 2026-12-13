@@ -61,13 +61,23 @@ class InfraplanCostForecast(BaseModel):
     """Gesamtkostenprognose of a project from its newest Infraplan year.
 
     ``from_subprojects``: the project has no row of its own; the value sums
-    its subprojects (collective GWU and references counted once)."""
+    its subprojects (collective GWU and references counted once).
+
+    ``cost_kind``: what the figure is — ``GWU`` (federal cost forecast of the
+    Bedarfsplan/InvKG rows), ``GESAMTKOSTEN`` (GVFG, the Land's figure) or
+    ``GEMISCHT`` (a subproject sum over both).
+    ``is_partial``: a subproject sum where not every direct subproject has a
+    cost in that year — a lower bound, shown as "mindestens"."""
 
     year: int
     total_mio: float
     label: str
     from_subprojects: bool = False
     is_gvfg: bool = False
+    cost_kind: Literal["GWU", "GESAMTKOSTEN", "GEMISCHT"] = "GWU"
+    is_partial: bool = False
+    subprojects_with_cost: Optional[int] = None
+    subprojects_total: Optional[int] = None
     entry_ids: list[int] = Field(default_factory=list)
     footnotes: dict[str, str] = Field(default_factory=dict)
 
