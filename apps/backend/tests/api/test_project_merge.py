@@ -313,3 +313,31 @@ def test_draft_can_be_merged_into_final_survivor(db_session, create_user):
     assert kept.is_draft is False
     assert kept.justification == "x"
     assert db_session.query(ProjectRedirect).filter_by(old_project_id=draft_id).count() == 1
+
+
+def test_apply_drops_overlap_pairs_of_merged(db_session):
+    """Overlap pairs are stored with a < b; re-pointing the merged side would pair
+    the survivor with itself and fail the order check, so they are dropped."""
+    from dashboard_backend.models.projects.project_map_geometry import ProjectOverlap
+
+    survivor, merged, _child = _duplicates(db_session)
+    other = Project(name="Nachbarstrecke", geojson_representation=LINE)
+    db_session.add(other)
+    db_session.flush()
+    db_session.add_all(
+        [
+            ProjectOverlap(project_a_id=survivor.id, project_b_id=merged.id, shared_km=5, share_a=1, share_b=1),
+            ProjectOverlap(project_a_id=merged.id, project_b_id=other.id, shared_km=2, share_a=0.2, share_b=1),
+        ]
+    )
+    db_session.commit()
+    survivor_id, merged_id = survivor.id, merged.id
+
+    plan = merge_projects(db_session, survivor_id, merged_id)
+    assert plan["links"]["project_overlap"] == {"moved": 0, "dropped": 2}
+
+    merge_projects(db_session, survivor_id, merged_id, apply=True)
+    db_session.expire_all()
+    pairs = {(o.project_a_id, o.project_b_id) for o in db_session.query(ProjectOverlap)}
+    assert all(merged_id not in pair for pair in pairs)
+    assert (survivor_id, survivor_id) not in pairs

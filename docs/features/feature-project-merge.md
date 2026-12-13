@@ -85,6 +85,7 @@ Sonderfälle:
 | `progress_observation` | manuelle umhängen; abgeleitete (`is_derived`) des verworfenen löschen — sie werden aus den umgehängten Quellen neu erzeugt |
 | `bvwp_project_data` | nur übernehmen, wenn das bleibende keine hat |
 | `project_to_constituency` | verwerfen, wird aus der Geometrie neu berechnet |
+| `project_overlap` | Paare mit dem verworfenen Projekt verwerfen (gespeichert mit `a < b`; Umhängen ergäbe ein Paar des Projekts mit sich selbst), werden aus der Geometrie neu berechnet |
 | `project_to_operation_point`, `project_to_section_of_line`, `routes` | folgen der Geometrie-Regel |
 
 Abschließend werden die abgeleiteten Beobachtungen und der Planungsstand des
