@@ -357,6 +357,8 @@ class ProjectProgressSchema(BaseModel):
     is_superior: bool = False
     span_min_phase: Optional[MainPhaseLiteral] = None
     span_max_phase: Optional[MainPhaseLiteral] = None
+    # Leaf subprojects without a known planning state (0 when overridden or a leaf).
+    unknown_subprojects: int = 0
     children: list[ProgressChildSchema] = []
 
     # Planning phases the project's groups skip (#164) and the view hides — all

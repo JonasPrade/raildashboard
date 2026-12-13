@@ -7359,9 +7359,19 @@ export interface components {
             active_features?: string[];
             /**
              * Headline Phase
-             * @description Headline planning phase from the stored project_progress row (manual override, else the cached computed phase). Null when the project has no progress row or its phase is unknown.
+             * @description Headline planning phase from the stored project_progress row (manual override, else for a superior the upper end of the span over its subprojects, else the cached computed phase). Null when the project has no progress row or its phase is unknown.
              */
             headline_phase?: ("NICHT_GESTARTET" | "VORPLANUNG" | "GENEHMIGUNGSPLANUNG" | "BAU" | "IN_BETRIEB") | null;
+            /**
+             * Headline Phase Min
+             * @description Lower end of the phase span: below headline_phase only for a superior whose subprojects are in different phases, else equal to it.
+             */
+            headline_phase_min?: ("NICHT_GESTARTET" | "VORPLANUNG" | "GENEHMIGUNGSPLANUNG" | "BAU" | "IN_BETRIEB") | null;
+            /**
+             * Unknown Subprojects
+             * @description Superior projects only: number of leaf subprojects without a known planning state. Null for projects without subprojects.
+             */
+            unknown_subprojects?: number | null;
             /**
              * Lifecycle Status
              * @description Lifecycle overlay from the stored project_progress row; null without a row.
@@ -7562,6 +7572,11 @@ export interface components {
             span_min_phase?: ("NICHT_GESTARTET" | "VORPLANUNG" | "GENEHMIGUNGSPLANUNG" | "BAU" | "IN_BETRIEB") | null;
             /** Span Max Phase */
             span_max_phase?: ("NICHT_GESTARTET" | "VORPLANUNG" | "GENEHMIGUNGSPLANUNG" | "BAU" | "IN_BETRIEB") | null;
+            /**
+             * Unknown Subprojects
+             * @default 0
+             */
+            unknown_subprojects: number;
             /**
              * Children
              * @default []

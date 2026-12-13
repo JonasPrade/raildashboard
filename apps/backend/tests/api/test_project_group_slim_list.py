@@ -109,6 +109,8 @@ def test_list_is_slim_and_excludes_drafts(client, seeded):
         "length",
         "active_features",
         "headline_phase",
+        "headline_phase_min",
+        "unknown_subprojects",
         "lifecycle_status",
         "construction_start_date",
         "construction_start_precision",

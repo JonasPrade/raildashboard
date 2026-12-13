@@ -52,6 +52,21 @@ export const MAIN_PHASE_LABEL: Record<MainPhase, string> = {
     IN_BETRIEB: "In Betrieb",
 };
 
+/**
+ * A superior's span over its subprojects as text: „Vorplanung – Bau“, or just
+ * „Vorplanung“ when every subproject is in the same phase (no „X – X“).
+ */
+export function phaseSpanLabel(min: MainPhase, max: MainPhase): string {
+    return min === max ? MAIN_PHASE_LABEL[min] : `${MAIN_PHASE_LABEL[min]} – ${MAIN_PHASE_LABEL[max]}`;
+}
+
+/** Tooltip for the „? n“ marker of a superior with unknown subprojects. */
+export function unknownSubprojectsLabel(count: number): string {
+    return count === 1
+        ? "1 Unterprojekt ohne bekannten Planungsstand"
+        : `${count} Unterprojekte ohne bekannten Planungsstand`;
+}
+
 // Phase colours live in shared/theme/semanticColors.ts (Q11/W6): the teal ramp
 // for the planning phases, --idt-success for "In Betrieb". CSS values, not
 // Mantine colour names — use them as `background`/`color`, not as `color=` props.

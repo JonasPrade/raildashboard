@@ -50,7 +50,7 @@ from dashboard_backend.services.progress_derivation import (
     aggregate_span,
     aggregate_tree,
     derive_headline,
-    stored_headline_phase,
+    stored_headline_span,
 )
 from dashboard_backend.services.gvfg_ibn_check import check_ibn_against_gvfg, known_ibn
 from dashboard_backend.services.date_precision import as_precision, date_text, normalize_sort_date
@@ -1035,11 +1035,20 @@ def _store_date_cache(progress: ProjectProgress, concrete: dict[MainPhase, Concr
         setattr(progress, f"{prefix}_precision", value.precision.value if value else None)
 
 
+def _clear_aggregated_phase(progress: ProjectProgress) -> None:
+    progress.aggregated_phase = None
+    progress.aggregated_is_known = None
+    progress.aggregated_min_phase = None
+    progress.aggregated_unknown_count = None
+
+
 def _store_aggregated_phase(db: Session, project_id: int, progress: ProjectProgress) -> None:
-    """Cache a superior's headline for the list views: the upper end of the span
-    over its leaves, from the children's cached headlines (each child's own
-    aggregated phase, override or leaf phase — so the max over the children is
-    the max over all leaves). NULL for a project without subprojects."""
+    """Cache a superior's span for the list views from the children's cached
+    rows: each child contributes its own span (a superior child its cached
+    span, an override or leaf its single phase) and its unknown leaves (a
+    superior child its cached count, an unknown leaf 1). So min/max and the
+    count over the children equal those over all leaves. NULL for a project
+    without subprojects."""
 
     children = (
         db.query(ProjectProgress, Project.id)
@@ -1049,27 +1058,33 @@ def _store_aggregated_phase(db: Session, project_id: int, progress: ProjectProgr
         .all()
     )
     if not children:
-        progress.aggregated_phase = None
-        progress.aggregated_is_known = None
+        _clear_aggregated_phase(progress)
         return
-    known = [
-        phase
-        for row, _pid in children
-        if row is not None
-        and (
-            phase := stored_headline_phase(
-                row.manual_phase_override,
-                row.computed_phase,
-                row.computed_confidence,
-                row.aggregated_phase,
-                row.aggregated_is_known,
-            )
+    known: list[MainPhase] = []
+    unknown = 0
+    for row, _pid in children:
+        if row is None:
+            unknown += 1
+            continue
+        child_span = stored_headline_span(
+            row.manual_phase_override,
+            row.computed_phase,
+            row.computed_confidence,
+            row.aggregated_phase,
+            row.aggregated_is_known,
+            row.aggregated_min_phase,
         )
-        is not None
-    ]
+        if child_span is not None:
+            known.extend(child_span)
+        if row.manual_phase_override is None and row.aggregated_phase is not None:
+            unknown += row.aggregated_unknown_count or 0
+        elif child_span is None:
+            unknown += 1
     span = aggregate_span(known)
     progress.aggregated_phase = (span[1] if span else MainPhase.NICHT_GESTARTET).value
+    progress.aggregated_min_phase = (span[0] if span else MainPhase.NICHT_GESTARTET).value
     progress.aggregated_is_known = bool(known)
+    progress.aggregated_unknown_count = unknown
 
 
 def refresh_date_cache(db: Session, project: Project, today: date | None = None) -> None:
@@ -1467,11 +1482,11 @@ def get_progress_view(db: Session, project_id: int, today: date | None = None) -
     )
     child_payloads: list[dict] = []
     span_min = span_max = None
+    unknown_subprojects = 0
     effective_phase = result.effective_phase
     is_known = result.is_known
     if not is_superior:
-        progress.aggregated_phase = None
-        progress.aggregated_is_known = None
+        _clear_aggregated_phase(progress)
     if is_superior:
         root_node = _build_aggregation_node(db, project, today)
         db.commit()
@@ -1480,7 +1495,12 @@ def get_progress_view(db: Session, project_id: int, today: date | None = None) -
         # the headline is the aggregated span and "known" follows the leaves.
         # Keep the list cache in step with what the detail page shows.
         progress.aggregated_phase = root_agg.display_phase.value
+        progress.aggregated_min_phase = (
+            root_agg.span[0] if root_agg.span is not None else root_agg.display_phase
+        ).value
         progress.aggregated_is_known = root_agg.is_known
+        progress.aggregated_unknown_count = root_agg.unknown_leaves
+        unknown_subprojects = root_agg.unknown_leaves
         if root_node.manual_override is None:
             effective_phase = root_agg.display_phase
             is_known = root_agg.is_known
@@ -1561,6 +1581,7 @@ def get_progress_view(db: Session, project_id: int, today: date | None = None) -
         "is_superior": is_superior,
         "span_min_phase": span_min,
         "span_max_phase": span_max,
+        "unknown_subprojects": unknown_subprojects,
         "children": child_payloads,
         "hidden_phases": resolve_hidden_phases(skipped_phases, in_use),
         "forecast": forecast,

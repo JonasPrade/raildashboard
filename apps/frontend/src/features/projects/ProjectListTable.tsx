@@ -170,7 +170,12 @@ export function ProjectListTable({ projects, limit, onShowMore, pageSize }: Prop
                                     )}
                                 </Table.Td>
                                 <Table.Td data-role="status">
-                                    <PhaseBadge phase={project.headline_phase} lifecycle={project.lifecycle_status} />
+                                    <PhaseBadge
+                                        phase={project.headline_phase}
+                                        phaseMin={project.headline_phase_min}
+                                        unknownSubprojects={project.unknown_subprojects}
+                                        lifecycle={project.lifecycle_status}
+                                    />
                                 </Table.Td>
                                 <Table.Td>
                                     <ProjectDates project={project} />
