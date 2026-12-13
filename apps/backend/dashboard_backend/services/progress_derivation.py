@@ -500,6 +500,8 @@ class AggregationNode:
     node (one *with* children) ignores its own observations and instead spans its
     descendant leaves — **except** a manual phase override, which pins the whole
     subtree to a single phase ("the editor says this entire section is in Bau").
+    ``own_phase`` is an intermediate node's own derived phase (``None`` when
+    unknown): it only counts when no leaf below the node is known.
 
     The identity fields are ignored by the algorithm; callers populate them so a
     payload for the direct children can be built from the aggregated tree.
@@ -508,6 +510,7 @@ class AggregationNode:
     leaf_phase: MainPhase
     leaf_is_known: bool
     manual_override: MainPhase | None = None
+    own_phase: MainPhase | None = None
     children: list["AggregationNode"] = field(default_factory=list)
     project_id: int | None = None
     name: str | None = None
@@ -529,6 +532,8 @@ class AggregationResult:
     # Leaves below this node whose planning state is unknown (0 for a known leaf
     # and for an override-pinned node, which fixes the whole subtree).
     unknown_leaves: int = 0
+    # True when no leaf below is known and the node's own state stands in.
+    from_own_state: bool = False
 
 
 def aggregate_tree(node: AggregationNode) -> AggregationResult:
@@ -538,6 +543,9 @@ def aggregate_tree(node: AggregationNode) -> AggregationResult:
     leaves below them, so a level-1 superior reflects diverging level-3 leaves —
     not a level-2 node's stale summary. A manual override on an intermediate node
     short-circuits the recursion and pins the whole subtree to that phase.
+    When no leaf below an intermediate node is known, its own derived phase
+    (e.g. an Infraplan row for the whole project) stands in, so evidence on the
+    parent is not shown as "not started" (decided 2026-12-13).
     """
 
     if not node.children:
@@ -566,6 +574,17 @@ def aggregate_tree(node: AggregationNode) -> AggregationResult:
         child_result = aggregate_tree(child)
         phases.extend(child_result.phases)
         unknown += child_result.unknown_leaves
+    if not phases and node.own_phase is not None:
+        own = node.own_phase
+        return AggregationResult(
+            phases=[own],
+            is_known=True,
+            is_superior=True,
+            span=(own, own),
+            display_phase=own,
+            unknown_leaves=unknown,
+            from_own_state=True,
+        )
     span = aggregate_span(phases)
     display = span[1] if span is not None else MainPhase.NICHT_GESTARTET
     return AggregationResult(

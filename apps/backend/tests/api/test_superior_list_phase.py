@@ -135,14 +135,33 @@ def test_detail_page_writes_the_same_value(client, db_session, gaeubahn):
     assert row.aggregated_unknown_count == body["unknown_subprojects"] == 3  # Nord, S1, S2 — no observations
 
 
-def test_superior_without_known_leaf_is_unknown(client, db_session, gaeubahn):
+def test_superior_without_known_leaf_falls_back_to_its_own_row(client, db_session, gaeubahn):
+    # No leaf known: Süd's own row (IN_BETRIEB) stands in for its leaves and so
+    # reaches Gäubahn; Gäubahn's own row only counts when nothing below is known
+    # (decided 2026-12-13, case 1491 Weimar – Gera – Gößnitz).
     for name in ("north", "s1"):
         progress = db_session.query(ProjectProgress).filter_by(project_id=gaeubahn[name].id).one()
         progress.computed_confidence = 0.0
     db_session.commit()
     _refresh(db_session, gaeubahn["south"], gaeubahn["parent"])
-    phases = _list_phases(client, gaeubahn["group"])
-    assert phases["Gäubahn"] is None  # its own row no longer counts
+    spans = _spans(client, gaeubahn["group"])
+    assert spans["Abschnitt Süd"] == ("IN_BETRIEB", "IN_BETRIEB", 2)
+    assert spans["Gäubahn"] == ("IN_BETRIEB", "IN_BETRIEB", 3)
+
+    south = db_session.query(ProjectProgress).filter_by(project_id=gaeubahn["south"].id).one()
+    south.computed_confidence = 0.0
+    db_session.commit()
+    _refresh(db_session, gaeubahn["south"], gaeubahn["parent"])
+    assert _spans(client, gaeubahn["group"])["Gäubahn"] == ("GENEHMIGUNGSPLANUNG", "GENEHMIGUNGSPLANUNG", 3)
+
+
+def test_superior_without_any_known_state_is_unknown(client, db_session, gaeubahn):
+    for name in ("north", "s1", "south", "parent"):
+        progress = db_session.query(ProjectProgress).filter_by(project_id=gaeubahn[name].id).one()
+        progress.computed_confidence = 0.0
+    db_session.commit()
+    _refresh(db_session, gaeubahn["south"], gaeubahn["parent"])
+    assert _list_phases(client, gaeubahn["group"])["Gäubahn"] is None
     assert _spans(client, gaeubahn["group"])["Gäubahn"] == (None, None, 3)
 
 
