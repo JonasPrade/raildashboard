@@ -465,3 +465,16 @@ def test_stored_headline_phase_matches_derivation_for_unknown():
         stored_headline_phase(None, result.computed_phase.value, result.computed_confidence)
         is None
     )
+
+
+@pytest.mark.parametrize(
+    ("override", "aggregated", "agg_known", "expected"),
+    [
+        (None, "BAU", True, MainPhase.BAU),  # superior: span upper end replaces own row
+        (None, "NICHT_GESTARTET", False, None),  # no known leaf → unknown, own row ignored
+        ("VORPLANUNG", "BAU", True, MainPhase.VORPLANUNG),  # override still wins
+        (None, None, None, MainPhase.GENEHMIGUNGSPLANUNG),  # no subprojects → own row
+    ],
+)
+def test_stored_headline_phase_of_a_superior(override, aggregated, agg_known, expected):
+    assert stored_headline_phase(override, "GENEHMIGUNGSPLANUNG", 0.5, aggregated, agg_known) is expected

@@ -347,10 +347,16 @@ berechnen" aufgefrischt. Die ETag-Revalidierung bleibt korrekt, weil der Hash ü
 Payload inklusive Phase gebildet wird. `PATCH /project_groups/{id}` liest die Gruppe nach
 dem Update über denselben Loader neu ein.
 
-*Einschränkung:* Übergeordnete Projekte liefern die Phase **ihrer eigenen** Zeile, nicht die
-auf der Detailseite gezeigte Spanne über die Unterprojekte (die bräuchte die rekursive
-Aggregation pro Request). Eine Phasen-Verteilung für Parent-Projekte war #11 und ist nicht
-Teil dieses Pakets.
+**Übergeordnete Projekte** (Entscheidung Jonas 2026-12-13): Die Liste zeigt dieselbe Phase
+wie die Detailseite, also das obere Ende der Spanne über alle Blatt-Unterprojekte, nicht die
+eigene Zeile. Dafür cacht `project_progress` am Elternprojekt `aggregated_phase` und
+`aggregated_is_known` (NULL ohne nicht archivierte Unterprojekte). Gefüllt wird der Cache aus
+den gecachten Headlines der Kinder bei jeder Neuberechnung eines Unterprojekts (über
+`refresh_ancestor_date_caches`), beim Gesamtlauf (tiefste Ebene zuerst) und beim Öffnen der
+Detailseite (dort aus der frischen Aggregation). `stored_headline_phase` und die SQL-Ausdrücke
+der MCP-Tools (`effective_phase_expr`, `is_known_expr`) lesen: Override, sonst
+`aggregated_phase` (unbekannt, wenn kein Blatt bekannt ist), sonst `computed_phase`. Nach
+dem Deploy füllt `scripts/recompute_progress.py` den Cache für alle Elternprojekte.
 
 **Frontend.**
 

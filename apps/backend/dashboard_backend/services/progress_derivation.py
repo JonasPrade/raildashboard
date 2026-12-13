@@ -416,6 +416,8 @@ def stored_headline_phase(
     manual_phase_override: str | None,
     computed_phase: str | None,
     computed_confidence: float | None,
+    aggregated_phase: str | None = None,
+    aggregated_is_known: bool | None = None,
 ) -> MainPhase | None:
     """Headline phase from the *cached* ``project_progress`` columns, or None.
 
@@ -426,11 +428,17 @@ def stored_headline_phase(
     ``0.0`` as a fallback when nothing is known — that is reported as ``None``
     ("unknown", matching ``is_known=False``) rather than as "not started".
     Values that are not a valid ``MainPhase`` are treated as unknown.
+    A superior project carries ``aggregated_phase`` (upper end of the span over
+    its leaf subprojects): it replaces the own row, unknown when no leaf is known.
     """
 
     override = _safe_main_phase(manual_phase_override) if manual_phase_override else None
     if override is not None:
         return override
+    # A superior shows the span over its subprojects (cached upper end), as the
+    # detail page does — not its own row (decided 2026-12-13).
+    if aggregated_phase is not None:
+        return _safe_main_phase(aggregated_phase) if aggregated_is_known else None
     if not computed_phase or not computed_confidence or computed_confidence <= 0:
         return None
     return _safe_main_phase(computed_phase)

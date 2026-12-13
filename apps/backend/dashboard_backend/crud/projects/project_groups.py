@@ -43,6 +43,8 @@ def _with_projects():
                 ProjectProgress.manual_phase_override,
                 ProjectProgress.computed_phase,
                 ProjectProgress.computed_confidence,
+                ProjectProgress.aggregated_phase,
+                ProjectProgress.aggregated_is_known,
                 ProjectProgress.lifecycle_status,
                 ProjectProgress.construction_start_date,
                 ProjectProgress.construction_start_precision,

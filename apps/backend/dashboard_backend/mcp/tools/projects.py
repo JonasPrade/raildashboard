@@ -185,16 +185,28 @@ def _project_summary(
 
 
 def effective_phase_expr():
-    return func.coalesce(ProjectProgress.manual_phase_override, ProjectProgress.computed_phase)
+    """Override, else a superior's aggregated phase (span over its subprojects,
+    as on the detail page), else the own computed phase."""
+    return func.coalesce(
+        ProjectProgress.manual_phase_override,
+        ProjectProgress.aggregated_phase,
+        ProjectProgress.computed_phase,
+    )
 
 
 def is_known_expr():
-    """SQL twin of ``stored_headline_phase(...) is not None``: an override, or a
-    computed phase that a credible observation decided (confidence > 0). The
-    ``NICHT_GESTARTET``/0.0 fallback and a missing progress row are unknown."""
+    """SQL twin of ``stored_headline_phase(...) is not None``: an override; for a
+    superior any known leaf below it; else a computed phase that a credible
+    observation decided (confidence > 0). The ``NICHT_GESTARTET``/0.0 fallback
+    and a missing progress row are unknown."""
     return or_(
         ProjectProgress.manual_phase_override.isnot(None),
-        and_(ProjectProgress.computed_phase.isnot(None), ProjectProgress.computed_confidence > 0),
+        and_(ProjectProgress.aggregated_phase.isnot(None), ProjectProgress.aggregated_is_known.is_(True)),
+        and_(
+            ProjectProgress.aggregated_phase.is_(None),
+            ProjectProgress.computed_phase.isnot(None),
+            ProjectProgress.computed_confidence > 0,
+        ),
     )
 
 

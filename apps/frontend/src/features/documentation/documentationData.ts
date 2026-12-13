@@ -364,7 +364,7 @@ export const featureHighlights: FeatureHighlight[] = [
             "Filter „Planungsphase\" auf der Startseite (Karte und Liste, Mehrfachauswahl): zeigt nur Projekte in den gewählten Phasen; „Unbekannt\" wählt Projekte ohne bekannten Planungsstand. Die Auswahl steht in der URL (?phase=BAU,VORPLANUNG), kombiniert sich mit Projektgruppe und Suche und bleibt beim Wechsel Karte ↔ Liste erhalten. Auf dem Telefon liegt der Filter im Bottom-Sheet „Karte einstellen\"",
             "Pausierte und abgebrochene Projekte werden nach ihrer zuletzt bekannten Phase gefiltert (der Lebenszyklus ändert die Phase nicht); die Projektkarte zeigt zusätzlich „Pausiert\"/„Abgebrochen\"",
             "Termine in Liste und Filter: Die Liste zeigt je Projekt „Bau: …“ und „IB: …“ mit Genauigkeit (sortierbar). Im Filter wählt man Baubeginn und Inbetriebnahme nach Jahren (von–bis) und „Termin offen“; ein Termin „nach 2031“ zählt in keinem Zeitraum, nur unter „Termin offen“. Die Filter stehen in der URL und wirken in Liste, Zeitstrahl und Karte",
-            "Listenansicht: jede Projektkarte trägt einen Phasen-Badge (gleiche Farben wie die Unterprojekt-Tabelle). Grundlage ist der zuletzt berechnete Planungsstand; übergeordnete Projekte zeigen dort ihre eigene Phase, nicht die Spanne der Unterprojekte"
+            "Listenansicht: jede Projektkarte trägt einen Phasen-Badge (gleiche Farben wie die Unterprojekt-Tabelle). Grundlage ist der zuletzt berechnete Planungsstand; übergeordnete Projekte zeigen wie auf der Projektseite das obere Ende der Spanne ihrer Unterprojekte (auch im Phasenfilter)"
         ]
     },
     {

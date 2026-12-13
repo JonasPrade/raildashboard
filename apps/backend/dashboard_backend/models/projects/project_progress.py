@@ -72,6 +72,11 @@ class ProjectProgress(Base):
     construction_start_precision: Mapped[str | None] = mapped_column(String(12), nullable=True)
     commissioning_date: Mapped[date_type | None] = mapped_column(Date, nullable=True)
     commissioning_precision: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    # Superior projects only: the headline the detail page shows — upper end of
+    # the span over all leaf subprojects — and whether any leaf is known. NULL
+    # for a project without (non-archived) subprojects. Read by the list views.
+    aggregated_phase: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    aggregated_is_known: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     # --- Manual overrides (win over computed) -------------------------------
     manual_phase_override: Mapped[str | None] = mapped_column(String(40), nullable=True)
