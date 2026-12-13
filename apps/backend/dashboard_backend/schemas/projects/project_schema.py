@@ -341,6 +341,8 @@ def _progress_summary(project: Any) -> dict[str, Any]:
         progress.manual_phase_override,
         progress.computed_phase,
         progress.computed_confidence,
+        progress.aggregated_phase,
+        progress.aggregated_is_known,
     )
     lifecycle = progress.lifecycle_status
     return {

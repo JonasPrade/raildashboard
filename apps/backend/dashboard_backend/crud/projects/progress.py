@@ -47,8 +47,10 @@ from dashboard_backend.services.progress_derivation import (
     ObservationInput,
     PhaseConflict,
     SourceContribution,
+    aggregate_span,
     aggregate_tree,
     derive_headline,
+    stored_headline_phase,
 )
 from dashboard_backend.services.gvfg_ibn_check import check_ibn_against_gvfg, known_ibn
 from dashboard_backend.services.date_precision import as_precision, date_text, normalize_sort_date
@@ -1033,12 +1035,51 @@ def _store_date_cache(progress: ProjectProgress, concrete: dict[MainPhase, Concr
         setattr(progress, f"{prefix}_precision", value.precision.value if value else None)
 
 
+def _store_aggregated_phase(db: Session, project_id: int, progress: ProjectProgress) -> None:
+    """Cache a superior's headline for the list views: the upper end of the span
+    over its leaves, from the children's cached headlines (each child's own
+    aggregated phase, override or leaf phase — so the max over the children is
+    the max over all leaves). NULL for a project without subprojects."""
+
+    children = (
+        db.query(ProjectProgress, Project.id)
+        .select_from(Project)
+        .outerjoin(ProjectProgress, ProjectProgress.project_id == Project.id)
+        .filter(Project.superior_project_id == project_id, Project.is_archived.is_(False))
+        .all()
+    )
+    if not children:
+        progress.aggregated_phase = None
+        progress.aggregated_is_known = None
+        return
+    known = [
+        phase
+        for row, _pid in children
+        if row is not None
+        and (
+            phase := stored_headline_phase(
+                row.manual_phase_override,
+                row.computed_phase,
+                row.computed_confidence,
+                row.aggregated_phase,
+                row.aggregated_is_known,
+            )
+        )
+        is not None
+    ]
+    span = aggregate_span(known)
+    progress.aggregated_phase = (span[1] if span else MainPhase.NICHT_GESTARTET).value
+    progress.aggregated_is_known = bool(known)
+
+
 def refresh_date_cache(db: Session, project: Project, today: date | None = None) -> None:
     """Recompute the cached Baubeginn / Inbetriebnahme of one project (no
-    commit). Used after recomputes and by ``scripts/refresh_progress_dates.py``."""
+    commit), and a superior's aggregated headline phase. Used after recomputes
+    and by ``scripts/refresh_progress_dates.py``."""
 
     today = today or date.today()
     progress = get_or_create_progress(db, project.id)
+    _store_aggregated_phase(db, project.id, progress)
     _build_forecast_for_project(
         db,
         project.id,
@@ -1428,12 +1469,18 @@ def get_progress_view(db: Session, project_id: int, today: date | None = None) -
     span_min = span_max = None
     effective_phase = result.effective_phase
     is_known = result.is_known
+    if not is_superior:
+        progress.aggregated_phase = None
+        progress.aggregated_is_known = None
     if is_superior:
         root_node = _build_aggregation_node(db, project, today)
         db.commit()
         root_agg = aggregate_tree(root_node)
         # A manual override on the superior itself pins the whole project; otherwise
         # the headline is the aggregated span and "known" follows the leaves.
+        # Keep the list cache in step with what the detail page shows.
+        progress.aggregated_phase = root_agg.display_phase.value
+        progress.aggregated_is_known = root_agg.is_known
         if root_node.manual_override is None:
             effective_phase = root_agg.display_phase
             is_known = root_agg.is_known
