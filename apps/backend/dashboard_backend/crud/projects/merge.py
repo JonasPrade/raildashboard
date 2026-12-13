@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import Boolean, Column, Table, delete, inspect, select, update
+from sqlalchemy import Boolean, Column, Table, delete, inspect, or_, select, update
 from sqlalchemy.orm import Session
 
 from dashboard_backend.crud.changelog import diff_to_entries
@@ -91,6 +91,7 @@ _SPECIAL_TABLES = {
     "progress_observation",
     "bvwp_project_data",
     "project_to_constituency",
+    "project_overlap",
     *_GEOMETRY_LINK_TABLES,
 }
 
@@ -200,6 +201,10 @@ def _execute_link(db: Session, plan: _LinkPlan, survivor_id: int) -> None:
         db.execute(delete(table).where(*_where(table, key)))
     for key in plan.move_keys:
         db.execute(update(table).where(*_where(table, key)).values({column.name: survivor_id}))
+
+
+def _overlaps_with(table: Table, project_id: int):
+    return or_(table.c.project_a_id == project_id, table.c.project_b_id == project_id)
 
 
 def _check_hierarchy(db: Session, survivor: Project, merged: Project) -> None:
@@ -357,6 +362,13 @@ def merge_projects(
         )
         if moved or dropped:
             links[name] = {"moved": moved, "dropped": dropped}
+    if "project_overlap" in existing:
+        # Materialised pairs (a < b): re-pointing would break the order check or
+        # pair the survivor with itself; they are recomputed after the merge.
+        overlap = Base.metadata.tables["project_overlap"]
+        dropped = len(db.execute(select(overlap).where(_overlaps_with(overlap, merged_id))).all())
+        if dropped:
+            links["project_overlap"] = {"moved": 0, "dropped": dropped}
     observations = (
         db.query(ProgressObservation).filter(ProgressObservation.project_id == merged_id).all()
         if "progress_observation" in existing
@@ -486,6 +498,9 @@ def _apply(
     if "project_to_constituency" in existing:
         table = Base.metadata.tables["project_to_constituency"]
         db.execute(delete(table).where(table.c.project_id == merged_id))
+    if "project_overlap" in existing:
+        overlap = Base.metadata.tables["project_overlap"]
+        db.execute(delete(overlap).where(_overlaps_with(overlap, merged_id)))
     if "progress_observation" in existing:
         obs = ProgressObservation.__table__
         db.execute(delete(obs).where(obs.c.project_id == merged_id, obs.c.is_derived.is_(True)))
