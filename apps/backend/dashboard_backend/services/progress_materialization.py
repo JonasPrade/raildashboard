@@ -191,12 +191,17 @@ def _labels(sections: list[_Section]) -> str:
     return ", ".join(dict.fromkeys(_pfa_label(s.pfa) for s in sections))
 
 
-def _pfa_pf_spec(pfa: PfaInput, observed_date: date | None, vib_entry_id: int) -> DerivedSpec:
+def _pfa_pf_spec(
+    pfa: PfaInput, observed_date: date | None, vib_entry_id: int
+) -> DerivedSpec | None:
     """PF-track spec for one PFA: ABGESCHLOSSEN once the PFB has been issued by
-    the report's year-end (``observed_date``), else LAEUFT — a PFB „vsl. 2027“
-    is still pending."""
+    the report's year-end (``observed_date``), LAEUFT while a PFB is expected
+    („vsl. 2027“). A PFB cell that names no date („offen“, empty) says only that
+    there is no decision yet — not that a procedure runs — so it yields no spec."""
 
     pfb = read_milestone(pfa.datum_pfb, observed_date)
+    if pfb is None:
+        return None
     label = _pfa_label(pfa)
     if pfb is not None and not pfb.is_expected:
         return DerivedSpec(
@@ -208,13 +213,12 @@ def _pfa_pf_spec(pfa: PfaInput, observed_date: date | None, vib_entry_id: int) -
             vib_entry_id=vib_entry_id,
             vib_pfa_entry_id=pfa.id,
         )
-    pending = f" (PFB {pfa.datum_pfb})" if pfb is not None else ""
     return DerivedSpec(
         source_type=SourceType.VIB,
         track=ObservationTrack.PF,
         asserted_state=ParallelState.LAEUFT.value,
         observed_date=observed_date,
-        note=f"{label}: Planfeststellung läuft{pending}",
+        note=f"{label}: Planfeststellung läuft (PFB {pfa.datum_pfb})",
         vib_entry_id=vib_entry_id,
         vib_pfa_entry_id=pfa.id,
     )
@@ -236,7 +240,8 @@ def vib_entry_to_specs(
     The MAIN spec reflects the strongest true status flag, but is suppressed when
     ``emit_main`` is False — used once the entry's sections are split out to
     subprojects, so the parent aggregates via the children's span instead of the
-    flattened entry phase. Each passed PFA produces a PF-track spec.
+    flattened entry phase. Each passed PFA with a PFB date (reached or
+    expected) produces a PF-track spec.
     ``has_planfeststellung_flag`` only affects the note — the caller decides
     whether to flip the editorial flag.
     """
@@ -260,7 +265,9 @@ def vib_entry_to_specs(
             )
 
     for pfa in pfas:
-        specs.append(_pfa_pf_spec(pfa, observed_date, vib_entry_id))
+        spec = _pfa_pf_spec(pfa, observed_date, vib_entry_id)
+        if spec is not None:
+            specs.append(spec)
 
     return specs
 
@@ -287,7 +294,7 @@ def assigned_pfas_to_specs(
     - **Expected** (``is_expected``) Bau at the earliest pending Baubeginn while
       no section is building yet, and IN_BETRIEB at the latest pending
       Inbetriebnahme — they feed the timeline / breakdown, never the phase.
-    - One PF-track spec per section.
+    - One PF-track spec per section with a PFB date (reached or expected).
     """
 
     sections = [_read_section(pfa, observed_fallback) for pfa in pfas]
@@ -355,7 +362,10 @@ def assigned_pfas_to_specs(
                 )
             )
 
-    specs.extend(_pfa_pf_spec(pfa, observed_fallback, vib_entry_id) for pfa in pfas)
+    for pfa in pfas:
+        spec = _pfa_pf_spec(pfa, observed_fallback, vib_entry_id)
+        if spec is not None:
+            specs.append(spec)
     return specs
 
 

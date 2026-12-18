@@ -11,6 +11,9 @@ entries from **[Unreleased]** into a dated version section when cutting a versio
 
 ## [Unreleased]
 
+### Fixed
+- **No „Planfeststellung läuft“ without a PFB date, and no sections of shared VIB entries on every project.** A PFA row whose PFB cell names no date („offen“) produced a running PF procedure (Fernbahntunnel Frankfurt showed „PF läuft“); it now yields no PF observation, only an expected PFB („vsl. 2026“) counts as running. Unassigned rows of a VIB entry linked to several projects (VIB 2021–2023 „Ausbau von Knoten“) were rendered on all of them, so Knoten Frankfurt carried Hamburg and Mannheim decisions; they now reach no project until assigned. No migration. After the deploy run `docker compose exec backend python scripts/recompute_progress.py` once.
+
 ### Changed
 - **A parent project whose subprojects are all unknown shows its own phase.** Weimar – Gera – Gößnitz (1491) read „Nicht gestartet“ although the Infraplan 2026 lists the whole project at „Lph 3-4“: the evidence sat on the parent, its three sections had none, and the span over unknown sections is empty. Now an intermediate node falls back to its own derived phase when no leaf below it is known (detail page, list cache, filter, MCP); as soon as one leaf is known, only the leaves count. „? n“ still counts the unknown leaves. No migration; after the deploy press „Alle Projekte neu berechnen“ once.
 - **Planning-state conflicts page lists only cases that need a decision.** Set-backs the derivation already applied (the newer source wins) no longer appear as rows, only as a count; each held-back set-back gets two buttons „Neuere gilt: X“ / „Ältere gilt: Y“ that set the phase override with a dated note. The admin overview tile counts only open conflicts. Frontend only, no migration; MCP `list_progress_conflicts` is unchanged.

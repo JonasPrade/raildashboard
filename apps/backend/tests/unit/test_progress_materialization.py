@@ -105,7 +105,10 @@ def test_vib_pfa_with_pfb_date_is_abgeschlossen():
     assert pf[0].vib_pfa_entry_id == 1
 
 
-def test_vib_pfa_without_pfb_date_is_laeuft():
+@pytest.mark.parametrize("datum_pfb", ["offen", None, "-"])
+def test_vib_pfa_without_pfb_date_asserts_no_pf_state(datum_pfb):
+    """„PFB offen“ means no decision yet, not a running procedure (regression:
+    Fernbahntunnel Frankfurt showed „PF läuft“)."""
     specs = vib_entry_to_specs(
         vib_entry_id=7,
         status_planung=True,
@@ -113,10 +116,18 @@ def test_vib_pfa_without_pfb_date_is_laeuft():
         status_abgeschlossen=False,
         observed_date=date(2023, 12, 31),
         has_planfeststellung_flag=False,
-        pfas=[PfaInput(id=2, nr_pfa="PFA 2", datum_pfb="offen")],
+        pfas=[PfaInput(id=2, nr_pfa="PFA 2", datum_pfb=datum_pfb)],
     )
-    pf = [s for s in specs if s.track is ObservationTrack.PF]
-    assert pf[0].asserted_state == ParallelState.LAEUFT.value
+    assert [s for s in specs if s.track is ObservationTrack.PF] == []
+
+
+def test_assigned_pfa_without_pfb_date_asserts_no_pf_state():
+    specs = assigned_pfas_to_specs(
+        pfas=[PfaInput(id=2, abschnitt_label="Knoten Frankfurt/Main", datum_pfb="offen")],
+        vib_entry_id=7,
+        observed_fallback=date(2024, 12, 31),
+    )
+    assert [s for s in specs if s.track is ObservationTrack.PF] == []
 
 
 def test_vib_emit_main_false_suppresses_main_keeps_pf():
@@ -178,15 +189,13 @@ def test_pfa_only_pfb_maps_to_genehmigungsplanung_and_pf_abgeschlossen():
     assert pf[0].asserted_state == ParallelState.ABGESCHLOSSEN.value
 
 
-def test_pfa_without_dates_yields_no_main_but_pf_laeuft():
+def test_pfa_without_dates_yields_no_spec():
     specs = assigned_pfas_to_specs(
         pfas=[PfaInput(id=4, nr_pfa="PFA 4")],
         vib_entry_id=7,
         observed_fallback=date(2023, 12, 31),
     )
-    assert all(s.track is not ObservationTrack.MAIN for s in specs)
-    pf = [s for s in specs if s.track is ObservationTrack.PF]
-    assert pf[0].asserted_state == ParallelState.LAEUFT.value
+    assert specs == []
 
 
 # --- Fact vs. prognosis (real cells of the VIB 2024 PFA tables) --------------
