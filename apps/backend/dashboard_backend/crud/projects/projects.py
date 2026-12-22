@@ -384,6 +384,11 @@ def delete_project(db: Session, project_id: int) -> bool:
     project = get_project_by_id(db, project_id)
     if not project:
         return False
+    parent_id = project.superior_project_id
     db.delete(project)
     db.commit()
+    # Imported here: archive builds on this module.
+    from dashboard_backend.crud.projects.archive import refresh_ancestors
+
+    refresh_ancestors(db, parent_id)
     return True

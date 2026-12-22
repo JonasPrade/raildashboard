@@ -2,6 +2,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from dashboard_backend.core.config import settings
+from dashboard_backend.services import auto_recompute  # noqa: F401 — registers session events
 
 # Pool tuning: the defaults (5 connections, 10 overflow, no liveness check) let
 # a burst of parallel requests queue up behind five connections and let a

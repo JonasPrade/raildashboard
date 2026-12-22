@@ -98,7 +98,7 @@ ROUTINE_JOBS: tuple[RoutineJob, ...] = (
         task_name="dashboard_backend.tasks.routine.scheduled_progress_recompute",
         hour=3,
         minute=10,
-        weekday=6,
+        weekday=None,
         admin_path="/admin/planungsstand-konflikte",
         admin_label="Zu Planungsstand · Konflikte",
     ),

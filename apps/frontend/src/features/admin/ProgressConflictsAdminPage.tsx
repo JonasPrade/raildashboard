@@ -208,10 +208,9 @@ function RecomputeAllCard() {
                 <Text fw={500}>Alle Projekte neu berechnen</Text>
                 <Text size="sm" c="dimmed">
                     Leitet den Planungsstand aller Projekte neu aus den Quellen ab (VIB, FinVe, Infraplan,
-                    GVFG, …) und aktualisiert Phase, Baubeginn und Inbetriebnahme in Listen und Filtern. Nötig
-                    nach einem Update mit geänderten Berechnungsregeln — sonst rechnet ein Projekt erst neu,
-                    wenn es geöffnet wird. Dauert einige Minuten. Läuft außerdem jeden Sonntag um
-                    03:10 Uhr von selbst.
+                    GVFG, …) und aktualisiert Phase, Baubeginn und Inbetriebnahme in Listen und Filtern. Läuft
+                    von selbst nach jedem Update des Dashboards, etwa eine Minute nach Änderungen an den
+                    Quellen und täglich um 03:10 Uhr. Der Knopf ist nur noch für den Notfall nötig.
                 </Text>
                 <Group>
                     <Button variant="light" leftSection={<RefreshCw size={16} />} loading={busy} onClick={launch}>
