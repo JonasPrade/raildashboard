@@ -79,7 +79,14 @@ oder Medien 0.4 gegen FinVe 0.7). In beiden Fällen — außer bei manuellen Ein
 redaktionelle Entscheidung sind — wird ein **Konflikt** gemeldet: im Projekt als Hinweis (für
 Bearbeitende), gesammelt unter **Admin → „Planungsstand-Konflikte“**
 (`/admin/planungsstand-konflikte`, `GET /api/v1/admin/progress-conflicts`, Recht
-`progress.edit`). Ein Phasen-Override löst den Konflikt auf. Anlass: Eine 15 Jahre alte FinVe
+`progress.edit`). Ein Phasen-Override löst den Konflikt auf. Die Admin-Seite listet nur die
+**zurückgehaltenen** Rückstufungen, denn nur sie brauchen eine Entscheidung; übernommene
+(der neuere Bericht gilt schon) erscheinen dort nur als Zahl, im Projekt weiter als Hinweis
+(Entscheidung Jonas 2026-12-13). Je Zeile entscheiden zwei Knöpfe „Neuere gilt: X“ /
+„Ältere gilt: Y“: Sie setzen den Phasen-Override mit einer Notiz (Datum, Quelle); spätere
+Berichte ändern die Phase danach nicht mehr von selbst. Die Kachel in der Admin-Übersicht
+zählt ebenfalls nur offene Konflikte. MCP `list_progress_conflicts` liefert weiter beide
+Arten (`applied`). Anlass: Eine 15 Jahre alte FinVe
 („Bau“) schlug den VIB 2023 („In Betrieb“), weil beide auf dem Recency-Floor lagen und dann nur
 noch das Grundvertrauen zählte.
 
@@ -115,12 +122,19 @@ statt der real auseinanderlaufenden Blätter darunter. Regeln (`aggregate_tree` 
   abgeleitete `effective_phase` bei (sofern `is_known`).
 - **Jeder Zwischenknoten spannt die Blätter unter sich** — auf jeder Ebene die
   Spanne min..max über *alle* erreichbaren Blätter (nicht über seine eigenen
-  Beobachtungen; ein Zwischenknoten hat keinen Eigenstand).
+  Beobachtungen; sein Eigenstand zählt nur als Ersatz, siehe unten).
 - **Ausnahme — manueller Override sticht:** Ein `manual_phase_override` an einem
   Zwischenknoten (auch am Top-Projekt) **fixiert den ganzen Teilbaum** auf diese eine
   Phase („der ganze Abschnitt ist im Bau") und kürzt die Rekursion ab. Abgeleitete
   VIB/FinVe-Beobachtungen an einem Zwischenknoten bleiben unberücksichtigt.
-- **`is_known`** eines Zwischenknotens = mindestens ein Blatt darunter ist bekannt.
+- **Eigenstand als Ersatz, wenn kein Blatt bekannt ist** (entschieden 2026-12-13, Fall
+  1491 Weimar – Gera – Gößnitz: Infraplan „Lph 3-4“ am Oberprojekt, drei Abschnitte ohne
+  Beobachtung): Ist unter einem Zwischenknoten **kein** Blatt bekannt, gilt seine eigene
+  abgeleitete Phase (Infraplan, Bauportal, FinVe am Oberprojekt) als Spanne mit einer
+  Phase und reicht so auch nach oben. Sobald ein Blatt bekannt ist, zählen wieder nur die
+  Blätter. „? n“ zählt weiter die unbekannten Blätter.
+- **`is_known`** eines Zwischenknotens = mindestens ein Blatt darunter ist bekannt, oder
+  (ohne bekanntes Blatt) sein Eigenstand ist bekannt.
 - **Darstellung:** Ist ein *direktes* Kind selbst ein Superior, zeigt seine Zeile in
   der Unterprojekt-Tabelle seine **eigene Sub-Spanne** (Badge „Vorplanung – Bau" +
   Marker „Gruppe") statt einer einzelnen, irreführenden Phase — der Drill-down bleibt
@@ -159,6 +173,13 @@ einem **Blatt-Unterprojekt** zugeordnet (1:1, nullable, `SET NULL`):
     ausstehenden Baubeginn, solange noch kein Abschnitt baut; `IN_BETRIEB` zur spätesten
     ausstehenden Inbetriebnahme (Jahr → Fahrplanwechsel 12/JJJJ).
   - PF-Spur je Abschnitt: `ABGESCHLOSSEN` nur bei erreichtem PFB, ein „vsl.“-PFB → `LAEUFT`.
+    Ein PFB ohne Termin („offen“, leer) heißt nur „noch kein Beschluss“ und trägt **nichts**
+    zur PF-Spur bei (nicht `LAEUFT`; Regression Fernbahntunnel Frankfurt, 13.12.2026).
+  - **Nicht zugeordnete Abschnitte eines geteilten Eintrags** (VIB-Eintrag mit mehreren
+    verknüpften Projekten, z. B. „Ausbau von Knoten“) gehören keinem dieser Projekte und
+    erzeugen keine Beobachtung; erst die Zuordnung zu einem (Teil-)Projekt bringt sie dort
+    ein. Ist der Eintrag nur einem Projekt verknüpft, gilt ein freier Abschnitt weiter für
+    dieses Projekt.
 - **Routing:** Beim Sync eines Unterprojekts werden die ihm zugeordneten PFAs
   (`project_id == self`) direkt ausgewertet — unabhängig davon, an welches Projekt der
   übergeordnete VIB-Eintrag verknüpft ist. So liegt der Status am Blatt.
@@ -347,16 +368,27 @@ berechnen" aufgefrischt. Die ETag-Revalidierung bleibt korrekt, weil der Hash ü
 Payload inklusive Phase gebildet wird. `PATCH /project_groups/{id}` liest die Gruppe nach
 dem Update über denselben Loader neu ein.
 
-**Übergeordnete Projekte** (Entscheidung Jonas 2026-12-13): Die Liste zeigt dieselbe Phase
-wie die Detailseite, also das obere Ende der Spanne über alle Blatt-Unterprojekte, nicht die
-eigene Zeile. Dafür cacht `project_progress` am Elternprojekt `aggregated_phase` und
-`aggregated_is_known` (NULL ohne nicht archivierte Unterprojekte). Gefüllt wird der Cache aus
-den gecachten Headlines der Kinder bei jeder Neuberechnung eines Unterprojekts (über
-`refresh_ancestor_date_caches`), beim Gesamtlauf (tiefste Ebene zuerst) und beim Öffnen der
-Detailseite (dort aus der frischen Aggregation). `stored_headline_phase` und die SQL-Ausdrücke
-der MCP-Tools (`effective_phase_expr`, `is_known_expr`) lesen: Override, sonst
-`aggregated_phase` (unbekannt, wenn kein Blatt bekannt ist), sonst `computed_phase`. Nach
-dem Deploy füllt `scripts/recompute_progress.py` den Cache für alle Elternprojekte.
+**Übergeordnete Projekte** (Entscheidung Jonas 2026-12-13, zweite Runde am selben Tag):
+Liste, Kartenpopup und Phasenfilter zeigen wie die Detailseite die **Spanne** über alle
+Blatt-Unterprojekte, nicht die eigene Zeile — „Vorplanung – Bau“, bei gleicher Phase aller
+bekannten Unterprojekte nur diese eine („Vorplanung“, nie „Vorplanung – Vorplanung“). Haben
+Blatt-Unterprojekte keinen bekannten Stand, steht daneben „? n“ (n = Anzahl, Tooltip
+„n Unterprojekte ohne bekannten Planungsstand“). Ein manueller Override am Oberprojekt
+setzt wie bisher eine einzige Phase und blendet „? n“ aus.
+
+Dafür cacht `project_progress` am Elternprojekt `aggregated_phase` (oberes Ende),
+`aggregated_min_phase` (unteres Ende), `aggregated_is_known` und `aggregated_unknown_count`
+(NULL ohne nicht archivierte Unterprojekte; Migrationen `20261213001`, `20261213002`).
+Gefüllt wird der Cache aus den gecachten Werten der Kinder bei jeder Neuberechnung eines
+Unterprojekts (über `refresh_ancestor_date_caches`), beim Gesamtlauf (tiefste Ebene zuerst)
+und beim Öffnen der Detailseite (dort aus der frischen Aggregation, `aggregate_tree` zählt
+`unknown_leaves`). `stored_headline_span` liefert (unten, oben); `ProjectListItem` trägt
+`headline_phase` (oben), `headline_phase_min` (unten) und `unknown_subprojects`, die
+Fortschritts-Antwort `unknown_subprojects`. Der Phasenfilter (Web `phaseFilterKeys`, MCP
+`list_projects` über `phase_span_exprs`) trifft ein Oberprojekt bei **jeder** Phase innerhalb
+der Spanne; MCP-Einträge tragen `phase_span` (nur bei abweichenden Enden) und
+`unknown_subprojects`. Sortiert wird nach dem oberen Ende. Nach dem Deploy füllt
+„Alle Projekte neu berechnen“ (bzw. `scripts/recompute_progress.py`) den Cache.
 
 **Frontend.**
 
@@ -377,7 +409,8 @@ dem Deploy füllt `scripts/recompute_progress.py` den Cache für alle Elternproj
   einem Punkt, der Zähler „x von y Projekten" erscheint über der Karte); Listenansicht in der
   Filterzeile neben Projektgruppe und Suche (bricht bei 360 px auf eine eigene Zeile um).
 - **Phasen-Badge** in der `ProjectCard` der Listenansicht (`PhaseBadge.tsx`): Palette
-  `MAIN_PHASE_COLOR` wie `SubprojectsTable`, „Unbekannt" als grauer Outline-Badge.
+  `MAIN_PHASE_COLOR` wie `SubprojectsTable`, „Unbekannt" als grauer Outline-Badge; bei
+  Oberprojekten die Spanne (`phaseSpanLabel`) und ggf. ein grauer Badge „? n“.
 - Filterlogik als reine, mit Vitest getestete Helfer in `features/projects/phaseFilter.ts`
   (`parsePhaseParam`, `serializePhaseParam`, `filterProjectsByPhase`, `phaseFilterOptions`).
 
@@ -864,7 +897,7 @@ BVWP-Schätzungen.
 
 - **Materialisierung** (`services/progress_materialization.py`, rein/unit-getestet):
   VIB-Status → stärkste MAIN-Untergrenze; PFA → PF-Spur (erreichtes `datum_pfb` → ABGESCHLOSSEN,
-  sonst LAEUFT); reguläre FinVe → MAIN = Bau. **Sammel-FinVe**: Phase aus der Leistungsphase
+  erwartetes → LAEUFT, ohne Termin → nichts); reguläre FinVe → MAIN = Bau. **Sammel-FinVe**: Phase aus der Leistungsphase
   im Namen (`parse_sammel_finve_phase`: Lph 1/2 → VORPLANUNG, Lph 3/4 → GENEHMIGUNGSPLANUNG;
   **nicht** auf EKrG-Nummern wie „3/2010" triggern), sonst manuelle Zuordnung über
   `finve.progress_phase` (Admin-Seite „Sammel-FinVe Phasen"); ohne erkennbare/zugeordnete

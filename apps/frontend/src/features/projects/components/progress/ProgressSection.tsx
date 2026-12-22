@@ -19,6 +19,8 @@ import {
     SOURCE_LABEL,
     UNKNOWN_LABEL,
     groupChildrenByPhase,
+    phaseSpanLabel,
+    unknownSubprojectsLabel,
     type LifecycleStatus,
     type MainPhase,
     type ParallelState,
@@ -96,9 +98,17 @@ export default function ProgressSection({ projectId }: { projectId: number }) {
                         {progress.is_superior ? (
                             hasSpan ? (
                                 <Text size="sm" c="dimmed">
-                                    Spanne der Unterprojekte:{" "}
-                                    {MAIN_PHASE_LABEL[progress.span_min_phase as MainPhase]} –{" "}
-                                    {MAIN_PHASE_LABEL[progress.span_max_phase as MainPhase]}
+                                    {progress.span_min_phase !== progress.span_max_phase
+                                        ? "Spanne der Unterprojekte: "
+                                        : progress.unknown_subprojects > 0
+                                          ? "Bekannte Unterprojekte: "
+                                          : "Alle Unterprojekte: "}
+                                    {phaseSpanLabel(
+                                        progress.span_min_phase as MainPhase,
+                                        progress.span_max_phase as MainPhase,
+                                    )}
+                                    {progress.unknown_subprojects > 0 &&
+                                        ` · ${unknownSubprojectsLabel(progress.unknown_subprojects)}`}
                                 </Text>
                             ) : progress.is_overridden ? (
                                 // Editorial override pins the whole project to one phase.

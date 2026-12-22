@@ -360,11 +360,16 @@ def _leaf(phase: MainPhase, *, known: bool = True) -> AggregationNode:
     return AggregationNode(leaf_phase=phase, leaf_is_known=known)
 
 
-def _superior(*children: AggregationNode, override: MainPhase | None = None) -> AggregationNode:
+def _superior(
+    *children: AggregationNode,
+    override: MainPhase | None = None,
+    own: MainPhase | None = None,
+) -> AggregationNode:
     return AggregationNode(
         leaf_phase=MainPhase.NICHT_GESTARTET,
         leaf_is_known=False,
         manual_override=override,
+        own_phase=own,
         children=list(children),
     )
 
@@ -430,6 +435,39 @@ def test_aggregate_tree_all_unknown_children_is_unknown():
     )
     assert res.is_known is False
     assert res.span is None
+
+
+def test_aggregate_tree_own_phase_stands_in_when_no_leaf_is_known():
+    # Case 1491 Weimar – Gera – Gößnitz: Infraplan "Lph 3-4" on the parent, three
+    # sections without any observation.
+    unknown = _leaf(MainPhase.NICHT_GESTARTET, known=False)
+    res = aggregate_tree(_superior(unknown, unknown, unknown, own=MainPhase.GENEHMIGUNGSPLANUNG))
+    assert res.is_known is True
+    assert res.from_own_state is True
+    assert res.display_phase == MainPhase.GENEHMIGUNGSPLANUNG
+    assert res.span == (MainPhase.GENEHMIGUNGSPLANUNG, MainPhase.GENEHMIGUNGSPLANUNG)
+    assert res.unknown_leaves == 3
+
+
+def test_aggregate_tree_known_leaf_beats_own_phase():
+    res = aggregate_tree(
+        _superior(
+            _leaf(MainPhase.VORPLANUNG),
+            _leaf(MainPhase.NICHT_GESTARTET, known=False),
+            own=MainPhase.BAU,
+        )
+    )
+    assert res.from_own_state is False
+    assert res.span == (MainPhase.VORPLANUNG, MainPhase.VORPLANUNG)
+    assert res.unknown_leaves == 1
+
+
+def test_aggregate_tree_own_phase_of_a_middle_node_reaches_the_root():
+    unknown = _leaf(MainPhase.NICHT_GESTARTET, known=False)
+    middle = _superior(unknown, own=MainPhase.BAU)
+    res = aggregate_tree(_superior(middle, _leaf(MainPhase.VORPLANUNG), own=MainPhase.IN_BETRIEB))
+    assert res.span == (MainPhase.VORPLANUNG, MainPhase.BAU)
+    assert res.from_own_state is False
 
 
 # --- stored_headline_phase (list views read the cached row) -------------------

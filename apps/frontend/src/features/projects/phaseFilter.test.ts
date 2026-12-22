@@ -5,6 +5,7 @@ import {
     filterProjectsByPhase,
     parsePhaseParam,
     phaseFilterKey,
+    phaseFilterKeys,
     phaseFilterOptions,
     serializePhaseParam,
 } from "./phaseFilter";
@@ -94,5 +95,20 @@ describe("phaseFilterOptions", () => {
             { value: "IN_BETRIEB", label: "In Betrieb" },
             { value: "UNBEKANNT", label: "Unbekannt" },
         ]);
+    });
+});
+
+describe("phase span of superior projects", () => {
+    const superior = { id: 10, name: "Oberprojekt", headline_phase: "BAU", headline_phase_min: "VORPLANUNG" };
+
+    it("puts a superior into every phase of its span", () => {
+        expect(phaseFilterKeys(superior)).toEqual(["VORPLANUNG", "GENEHMIGUNGSPLANUNG", "BAU"]);
+        expect(phaseFilterKeys({ headline_phase: "BAU", headline_phase_min: "BAU" })).toEqual(["BAU"]);
+        expect(phaseFilterKeys({ headline_phase: null, headline_phase_min: null })).toEqual([PHASE_UNKNOWN]);
+    });
+
+    it("matches a phase inside the span but not outside", () => {
+        expect(ids(filterProjectsByPhase([superior], ["GENEHMIGUNGSPLANUNG"]))).toEqual([10]);
+        expect(filterProjectsByPhase([superior], ["IN_BETRIEB"])).toEqual([]);
     });
 });

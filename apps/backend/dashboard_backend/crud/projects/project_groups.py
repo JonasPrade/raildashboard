@@ -45,6 +45,8 @@ def _with_projects():
                 ProjectProgress.computed_confidence,
                 ProjectProgress.aggregated_phase,
                 ProjectProgress.aggregated_is_known,
+                ProjectProgress.aggregated_min_phase,
+                ProjectProgress.aggregated_unknown_count,
                 ProjectProgress.lifecycle_status,
                 ProjectProgress.construction_start_date,
                 ProjectProgress.construction_start_precision,

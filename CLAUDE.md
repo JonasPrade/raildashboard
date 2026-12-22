@@ -9,6 +9,12 @@ Rückfrage mergen (Merge-Commit). Ausnahme: Issue in **Needs User Test** oder Dr
 dann bei Grün anhalten. Ein Merge auf `master` rollt nicht aus. Hook-Eintrag entfernen
 schaltet es ab.
 
+Da es keine Branch Protection gibt, prüft der Hook den PR selbst (per `gh api`) und gibt den
+Auftrag nur für PRs aus diesem Repo auf `claude/`-Branches, die nichts an `.github/`, `.claude/`,
+`deploy/`, `CLAUDE.md`, `AGENT.md`, `DEPLOY.md`, `Makefile`, `docker-bake.hcl` oder den
+`compose*.yaml` ändern. Sonst (oder wenn die Prüfung nicht möglich ist) meldet er, dass Auto-Merge
+nicht gilt, und Jonas mergt von Hand. Die Listen stehen in `.claude/hooks/pr_auto_merge.py`.
+
 ## Alembic / Database Migrations
 
 Use the Makefile commands for all Alembic interactions — never call `alembic` directly.

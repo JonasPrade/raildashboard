@@ -430,6 +430,7 @@ def stored_headline_phase(
     Values that are not a valid ``MainPhase`` are treated as unknown.
     A superior project carries ``aggregated_phase`` (upper end of the span over
     its leaf subprojects): it replaces the own row, unknown when no leaf is known.
+    The lower end comes from ``stored_headline_span``.
     """
 
     override = _safe_main_phase(manual_phase_override) if manual_phase_override else None
@@ -442,6 +443,35 @@ def stored_headline_phase(
     if not computed_phase or not computed_confidence or computed_confidence <= 0:
         return None
     return _safe_main_phase(computed_phase)
+
+
+def stored_headline_span(
+    manual_phase_override: str | None,
+    computed_phase: str | None,
+    computed_confidence: float | None,
+    aggregated_phase: str | None = None,
+    aggregated_is_known: bool | None = None,
+    aggregated_min_phase: str | None = None,
+) -> tuple[MainPhase, MainPhase] | None:
+    """(lower, upper) phase a project covers in the list views, or None if unknown.
+
+    A superior spans its known leaves (``aggregated_min_phase`` ..
+    ``aggregated_phase``); every other project — and a superior pinned by a
+    manual override — covers exactly its headline phase (lower == upper). A
+    cache row without the lower end yet (filled by the next recompute) falls
+    back to the upper end.
+    """
+
+    upper = stored_headline_phase(
+        manual_phase_override, computed_phase, computed_confidence, aggregated_phase, aggregated_is_known
+    )
+    if upper is None:
+        return None
+    if manual_phase_override is None and aggregated_phase is not None and aggregated_min_phase:
+        lower = _safe_main_phase(aggregated_min_phase)
+        if lower is not None and lower.order <= upper.order:
+            return lower, upper
+    return upper, upper
 
 
 def aggregate_span(phases: list[MainPhase]) -> tuple[MainPhase, MainPhase] | None:
@@ -470,6 +500,8 @@ class AggregationNode:
     node (one *with* children) ignores its own observations and instead spans its
     descendant leaves — **except** a manual phase override, which pins the whole
     subtree to a single phase ("the editor says this entire section is in Bau").
+    ``own_phase`` is an intermediate node's own derived phase (``None`` when
+    unknown): it only counts when no leaf below the node is known.
 
     The identity fields are ignored by the algorithm; callers populate them so a
     payload for the direct children can be built from the aggregated tree.
@@ -478,6 +510,7 @@ class AggregationNode:
     leaf_phase: MainPhase
     leaf_is_known: bool
     manual_override: MainPhase | None = None
+    own_phase: MainPhase | None = None
     children: list["AggregationNode"] = field(default_factory=list)
     project_id: int | None = None
     name: str | None = None
@@ -496,6 +529,11 @@ class AggregationResult:
     # A single representative phase: the leaf's own phase, the pinned override, or
     # the span's upper bound for an aggregating node (a sensible scalar fallback).
     display_phase: MainPhase
+    # Leaves below this node whose planning state is unknown (0 for a known leaf
+    # and for an override-pinned node, which fixes the whole subtree).
+    unknown_leaves: int = 0
+    # True when no leaf below is known and the node's own state stands in.
+    from_own_state: bool = False
 
 
 def aggregate_tree(node: AggregationNode) -> AggregationResult:
@@ -505,6 +543,9 @@ def aggregate_tree(node: AggregationNode) -> AggregationResult:
     leaves below them, so a level-1 superior reflects diverging level-3 leaves —
     not a level-2 node's stale summary. A manual override on an intermediate node
     short-circuits the recursion and pins the whole subtree to that phase.
+    When no leaf below an intermediate node is known, its own derived phase
+    (e.g. an Infraplan row for the whole project) stands in, so evidence on the
+    parent is not shown as "not started" (decided 2026-12-13).
     """
 
     if not node.children:
@@ -515,6 +556,7 @@ def aggregate_tree(node: AggregationNode) -> AggregationResult:
             is_superior=False,
             span=None,
             display_phase=node.leaf_phase,
+            unknown_leaves=0 if node.leaf_is_known else 1,
         )
 
     if node.manual_override is not None:
@@ -527,8 +569,22 @@ def aggregate_tree(node: AggregationNode) -> AggregationResult:
         )
 
     phases: list[MainPhase] = []
+    unknown = 0
     for child in node.children:
-        phases.extend(aggregate_tree(child).phases)
+        child_result = aggregate_tree(child)
+        phases.extend(child_result.phases)
+        unknown += child_result.unknown_leaves
+    if not phases and node.own_phase is not None:
+        own = node.own_phase
+        return AggregationResult(
+            phases=[own],
+            is_known=True,
+            is_superior=True,
+            span=(own, own),
+            display_phase=own,
+            unknown_leaves=unknown,
+            from_own_state=True,
+        )
     span = aggregate_span(phases)
     display = span[1] if span is not None else MainPhase.NICHT_GESTARTET
     return AggregationResult(
@@ -537,4 +593,5 @@ def aggregate_tree(node: AggregationNode) -> AggregationResult:
         is_superior=True,
         span=span,
         display_phase=display,
+        unknown_leaves=unknown,
     )
