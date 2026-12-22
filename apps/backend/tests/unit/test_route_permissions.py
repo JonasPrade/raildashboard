@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.security import HTTPAuthorizationCredentials
 
 from dashboard_backend.routing.auth_router import AuthRouter
@@ -26,6 +26,12 @@ ALLOWED_WITHOUT_PERMISSION = {
 }
 
 
+def _api_routes():
+    # Since FastAPI 0.137 ``app.routes`` holds included routers instead of a flat
+    # list of their routes; the contexts carry the final path and dependencies.
+    return [context for context in iter_route_contexts(app.routes) if isinstance(context.original_route, APIRoute)]
+
+
 def _has_permission_dependency(dependant) -> bool:
     for sub in dependant.dependencies:
         if getattr(sub.call, "__is_role_dependency__", False) or _has_permission_dependency(sub):
@@ -35,8 +41,8 @@ def _has_permission_dependency(dependant) -> bool:
 
 def test_every_write_route_requires_a_permission():
     missing = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/v1"):
+    for route in _api_routes():
+        if not route.path.startswith("/api/v1"):
             continue
         for method in sorted(route.methods - {"GET", "HEAD", "OPTIONS"}):
             if (method, route.path) in ALLOWED_WITHOUT_PERMISSION:
@@ -48,12 +54,7 @@ def test_every_write_route_requires_a_permission():
 
 def test_exceptions_still_exist():
     # A stale exception would silently widen the allow-list for a future route.
-    existing = {
-        (method, route.path)
-        for route in app.routes
-        if isinstance(route, APIRoute)
-        for method in route.methods
-    }
+    existing = {(method, route.path) for route in _api_routes() for method in route.methods}
     assert ALLOWED_WITHOUT_PERMISSION <= existing
 
 
