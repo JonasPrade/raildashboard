@@ -3,8 +3,10 @@ import {
     Alert,
     Anchor,
     Button,
+    Badge,
     Container,
     Group,
+    SegmentedControl,
     Select,
     Stack,
     Table,
@@ -19,6 +21,7 @@ import {
     queryKeys,
     useBauportalEntries,
     useConfirmAllBauportal,
+    useDismissBauportal,
     useFetchBauportal,
     useProjectOptions,
     useUpdateBauportalEntry,
@@ -35,12 +38,12 @@ import {
     MissingProjectAnchor,
     SavingIndicator,
     TaskProgressIndicator,
-    UnconfirmedFilter,
     useImportTask,
     usePatchWithToast,
 } from "../import-review/shared";
 import { PhaseTag } from "../projects/components/progress/PhaseBadge";
 import { LoadingState } from "../../shared/ui/LoadingState";
+import { effectiveProjectId, groupOf, type Group as Queue } from "./groups";
 
 type ProjectOption = { value: string; label: string };
 
@@ -56,11 +59,9 @@ function MatchRow({
     const update = useUpdateBauportalEntry();
     const patch = usePatchWithToast(update, entry.id);
 
-    const isSuggestion =
-        entry.project_id != null &&
-        entry.project_id === entry.suggested_project_id &&
-        !entry.confirmed;
-    const canConfirm = entry.project_id != null;
+    const projectId = effectiveProjectId(entry);
+    const isSuggestion = entry.project_id == null && projectId != null;
+    const candidates = groupOf(entry) === "check" ? (entry.candidates ?? []) : [];
 
     return (
         <Table.Tr>
@@ -98,33 +99,77 @@ function MatchRow({
                     <Select
                         placeholder="Projekt zuordnen …"
                         data={projectOptions}
-                        value={entry.project_id ? String(entry.project_id) : null}
+                        value={projectId ? String(projectId) : null}
                         onChange={(v) => patch({ project_id: v ? Number(v) : null })}
                         searchable
                         clearable
                         filter={filterProjectOption}
                         nothingFoundMessage="Kein Projekt gefunden"
                     />
+                    {candidates.length > 0 && (
+                        <Group gap={4}>
+                            {candidates.map((c) => (
+                                <Button
+                                    key={c.id}
+                                    size="compact-xs"
+                                    variant="light"
+                                    onClick={() => patch({ project_id: c.id })}
+                                >
+                                    {c.name}
+                                </Button>
+                            ))}
+                        </Group>
+                    )}
                     <Group gap="xs" justify="space-between" wrap="nowrap">
                         {isSuggestion ? (
                             <Text size="xs" c="dimmed">
-                                ✦ Vorschlag – bitte prüfen
+                                ✦ Sicherer Treffer – noch nicht übernommen
                             </Text>
                         ) : (
                             <span />
                         )}
-                        <MissingProjectAnchor onClick={() => onCreateDraft(entry)} />
+                        <Group gap="xs" wrap="nowrap">
+                            {!entry.confirmed && !entry.no_project && (
+                                <Button
+                                    size="compact-xs"
+                                    variant="subtle"
+                                    color="gray"
+                                    onClick={() => patch({ no_project: true })}
+                                >
+                                    Kein Projekt
+                                </Button>
+                            )}
+                            <MissingProjectAnchor onClick={() => onCreateDraft(entry)} />
+                        </Group>
                     </Group>
                 </Stack>
             </Table.Td>
             <Table.Td>
                 <Group gap="xs" wrap="nowrap">
-                    <ConfirmBadge
-                        confirmed={entry.confirmed}
-                        canConfirm={canConfirm}
-                        onToggle={() => patch({ confirmed: !entry.confirmed })}
-                        blockedTitle="Erst ein Projekt zuordnen"
-                    />
+                    {entry.no_project ? (
+                        <Badge
+                            variant="light"
+                            color="gray"
+                            style={{ cursor: "pointer" }}
+                            title="Zurücknehmen"
+                            onClick={() => patch({ no_project: false })}
+                        >
+                            kein Projekt
+                        </Badge>
+                    ) : (
+                        <ConfirmBadge
+                            confirmed={entry.confirmed}
+                            canConfirm={projectId != null}
+                            onToggle={() =>
+                                patch(
+                                    entry.confirmed
+                                        ? { confirmed: false }
+                                        : { project_id: projectId, confirmed: true },
+                                )
+                            }
+                            blockedTitle="Erst ein Projekt zuordnen"
+                        />
+                    )}
                     {update.isPending && <SavingIndicator />}
                 </Group>
             </Table.Td>
@@ -133,12 +178,13 @@ function MatchRow({
 }
 
 export default function BauportalImportPage() {
-    const [onlyUnconfirmed, setOnlyUnconfirmed] = useState(false);
-    const { data: entries, isLoading } = useBauportalEntries(onlyUnconfirmed);
+    const [selected, setSelected] = useState<Queue | null>(null);
+    const { data: entries, isLoading } = useBauportalEntries();
     const { data: projects } = useProjectOptions();
     const fetchBauportal = useFetchBauportal();
     const queryClient = useQueryClient();
     const confirmAll = useConfirmAllBauportal();
+    const dismiss = useDismissBauportal();
     const update = useUpdateBauportalEntry();
 
     const [draftFor, setDraftFor] = useState<BauportalEntry | null>(null);
@@ -154,11 +200,14 @@ export default function BauportalImportPage() {
         [projects],
     );
 
-    const readyCount = useMemo(
-        () => (entries ?? []).filter((e) => !e.confirmed && e.project_id != null).length,
-        [entries],
-    );
-    const confirmedCount = (entries ?? []).filter((e) => e.confirmed).length;
+    const queues = useMemo(() => {
+        const result: Record<Queue, BauportalEntry[]> = { ready: [], check: [], none: [], done: [] };
+        for (const entry of entries ?? []) result[groupOf(entry)].push(entry);
+        return result;
+    }, [entries]);
+    // Until the editor picks a queue, show the first one that still has work.
+    const queue: Queue =
+        selected ?? (["ready", "check", "none"] as const).find((q) => queues[q].length) ?? "done";
 
     // The fetch is a Celery task — the same one the scheduler runs every night
     // at 02:40 (feature-routine-abrufe.md). The button only starts it early.
@@ -201,7 +250,7 @@ export default function BauportalImportPage() {
     };
 
     const handleConfirmAll = () => {
-        confirmAll.mutate(undefined, {
+        confirmAll.mutate(queues.ready.map((e) => e.id), {
             onSuccess: (res) =>
                 notifications.show({
                     color: "green",
@@ -213,6 +262,23 @@ export default function BauportalImportPage() {
                     color: "red",
                     title: "Fehler",
                     message: "Die Einträge konnten nicht übernommen werden.",
+                }),
+        });
+    };
+
+    const handleDismissAll = () => {
+        dismiss.mutate(queues.none.map((e) => e.id), {
+            onSuccess: (res) =>
+                notifications.show({
+                    color: "green",
+                    title: "Abgelegt",
+                    message: `${res.dismissed} Einträge ohne Projekt abgelegt.`,
+                }),
+            onError: () =>
+                notifications.show({
+                    color: "red",
+                    title: "Fehler",
+                    message: "Die Einträge konnten nicht abgelegt werden.",
                 }),
         });
     };
@@ -231,9 +297,10 @@ export default function BauportalImportPage() {
                         <Title order={2}>DB-Bauportal</Title>
                         <Text c="dimmed" size="sm">
                             Aktuellen Bau-/Planungsstand aus der offenen Bauportal-API abrufen und
-                            den Projekten zuordnen. Der Vorschlag ist bereits vorbelegt — prüfen,
-                            ggf. anpassen und übernehmen. Bestätigte Zuordnungen erzeugen eine
-                            abgeleitete Beobachtung (Quelle „Bauportal").
+                            den Projekten zuordnen. Sichere Treffer lassen sich gesammelt
+                            übernehmen, Einträge ohne Projekt gesammelt ablegen; nur der Rest
+                            braucht einen Blick. Bestätigte Zuordnungen erzeugen eine abgeleitete
+                            Beobachtung (Quelle „Bauportal").
                         </Text>
                         <Text c="dimmed" size="sm">
                             Der Abruf läuft jede Nacht um 02:40 Uhr von selbst; der Knopf holt
@@ -242,19 +309,24 @@ export default function BauportalImportPage() {
                         </Text>
                     </Stack>
                     <Group gap="sm">
-                        <Button
-                            leftSection={<CheckCheck size={16} />}
-                            onClick={handleConfirmAll}
-                            loading={confirmAll.isPending}
-                            disabled={readyCount === 0}
-                            title={
-                                readyCount === 0
-                                    ? "Keine zugeordneten, offenen Einträge"
-                                    : "Alle zugeordneten Einträge übernehmen"
-                            }
-                        >
-                            Alle übernehmen{readyCount > 0 ? ` (${readyCount})` : ""}
-                        </Button>
+                        {queue === "ready" && queues.ready.length > 0 && (
+                            <Button
+                                leftSection={<CheckCheck size={16} />}
+                                onClick={handleConfirmAll}
+                                loading={confirmAll.isPending}
+                            >
+                                Alle übernehmen ({queues.ready.length})
+                            </Button>
+                        )}
+                        {queue === "none" && queues.none.length > 0 && (
+                            <Button
+                                leftSection={<CheckCheck size={16} />}
+                                onClick={handleDismissAll}
+                                loading={dismiss.isPending}
+                            >
+                                Alle ohne Projekt ablegen ({queues.none.length})
+                            </Button>
+                        )}
                         <Button
                             leftSection={<RefreshCw size={16} />}
                             onClick={handleFetch}
@@ -274,14 +346,16 @@ export default function BauportalImportPage() {
                     />
                 )}
 
-                <Group justify="space-between">
-                    <UnconfirmedFilter checked={onlyUnconfirmed} onChange={setOnlyUnconfirmed} />
-                    {entries && (
-                        <Text size="sm" c="dimmed">
-                            {entries.length} Einträge · {confirmedCount} aktiv
-                        </Text>
-                    )}
-                </Group>
+                <SegmentedControl
+                    value={queue}
+                    onChange={(v) => setSelected(v as Queue)}
+                    data={[
+                        { value: "ready", label: `Sicher (${queues.ready.length})` },
+                        { value: "check", label: `Prüfen (${queues.check.length})` },
+                        { value: "none", label: `Ohne Projekt (${queues.none.length})` },
+                        { value: "done", label: `Erledigt (${queues.done.length})` },
+                    ]}
+                />
 
                 {isLoading ? (
                     <LoadingState rows={6} />
@@ -302,7 +376,7 @@ export default function BauportalImportPage() {
                             </Table.Tr>
                         </Table.Thead>
                         <Table.Tbody>
-                            {entries.map((entry) => (
+                            {queues[queue].map((entry) => (
                                 <MatchRow
                                     key={entry.id}
                                     entry={entry}

@@ -1616,14 +1616,26 @@ export function useUpdateBauportalEntry() {
 
 export function useConfirmAllBauportal() {
     return useInvalidatingMutation(
-        () =>
+        (entryIds: number[]) =>
             api<{ confirmed: number }>("/api/v1/import/bauportal/confirm-all", {
                 method: "POST",
+                json: { entry_ids: entryIds },
             }),
         [
             queryKeys.bauportalEntries,
             queryKeys.progress,
         ],
+    );
+}
+
+export function useDismissBauportal() {
+    return useInvalidatingMutation(
+        (entryIds: number[]) =>
+            api<{ dismissed: number }>("/api/v1/import/bauportal/dismiss", {
+                method: "POST",
+                json: { entry_ids: entryIds },
+            }),
+        [queryKeys.bauportalEntries],
     );
 }
 

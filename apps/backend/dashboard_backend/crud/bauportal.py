@@ -19,13 +19,42 @@ from dashboard_backend.crud._importer_common import (
     recompute_for,
 )
 from dashboard_backend.models.projects.bauportal_status import BauportalStatus
+from dashboard_backend.services.bauportal_matching import (
+    BauportalMatcher,
+    Match,
+    candidate_projects,
+)
 from dashboard_backend.services.progress_materialization import (
     bauportal_status_to_main_phase,
 )
 
 __all__ = ["ProjectNotFoundError"]  # re-export: endpoints catch it from here
 
-def _entry_dict(r: BauportalStatus, names: dict[int, str]) -> dict:
+def _matches(db: Session, rows: list[BauportalStatus]) -> dict[int, Match]:
+    """Live suggestions for the rows that still wait for a decision.
+
+    Computed on read so that a new or renamed project shows up at once, not
+    after the next nightly fetch.
+    """
+
+    open_rows = [r for r in rows if not r.confirmed and r.project_id is None]
+    if not open_rows:
+        return {}
+    matcher = BauportalMatcher(candidate_projects(db))
+    return {r.id: matcher.match(r.shorttitle) for r in open_rows}
+
+
+def _serialize(db: Session, rows: list[BauportalStatus]) -> list[dict]:
+    matches = _matches(db, rows)
+    ids = [r.project_id for r in rows] + [r.suggested_project_id for r in rows]
+    for match in matches.values():
+        ids.extend(match.project_ids)
+    names = project_name_map(db, ids)
+    return [_entry_dict(r, names, matches.get(r.id)) for r in rows]
+
+
+def _entry_dict(r: BauportalStatus, names: dict[int, str], match: Match | None = None) -> dict:
+    suggested = match.sure_project_id if match else r.suggested_project_id
     phase = bauportal_status_to_main_phase(r.status_raw)
     return {
         "id": r.id,
@@ -41,8 +70,15 @@ def _entry_dict(r: BauportalStatus, names: dict[int, str]) -> dict:
         "fetched_at": r.fetched_at,
         "status_changed_at": r.status_changed_at,
         "last_seen_at": r.last_seen_at,
-        "suggested_project_id": r.suggested_project_id,
-        "suggested_project_name": names.get(r.suggested_project_id),
+        "suggested_project_id": suggested,
+        "suggested_project_name": names.get(suggested),
+        "match_kind": match.kind if match else None,
+        "candidates": [
+            {"id": pid, "name": names[pid]}
+            for pid in (match.project_ids if match else [])
+            if pid in names
+        ],
+        "no_project": r.no_project,
         "project_id": r.project_id,
         "project_name": names.get(r.project_id),
         "confirmed": r.confirmed,
@@ -78,11 +114,7 @@ def list_entries(
         BauportalStatus.shorttitle,
     ).all()
 
-    names = project_name_map(
-        db,
-        [r.project_id for r in rows] + [r.suggested_project_id for r in rows],
-    )
-    return [_entry_dict(r, names) for r in rows]
+    return _serialize(db, rows)
 
 
 def get_entry(db: Session, entry_id: int) -> dict | None:
@@ -91,8 +123,7 @@ def get_entry(db: Session, entry_id: int) -> dict | None:
     row = db.query(BauportalStatus).filter(BauportalStatus.id == entry_id).first()
     if row is None:
         return None
-    names = project_name_map(db, [row.project_id, row.suggested_project_id])
-    entry = _entry_dict(row, names)
+    entry = _serialize(db, [row])[0]
     try:
         entry["raw_json"] = json.loads(row.raw_json) if row.raw_json else None
     except ValueError:
@@ -101,10 +132,11 @@ def get_entry(db: Session, entry_id: int) -> dict | None:
 
 
 def update_entry(db: Session, entry_id: int, payload: dict) -> dict | None:
-    """Set the assigned project and/or confirm flag for one entry.
+    """Set the assigned project, the confirm flag or "no project" for one entry.
 
-    ``project_id`` (may be ``None`` to clear) and ``confirmed`` are both
-    optional. Clearing the project also drops the confirm flag (nothing to
+    ``project_id`` (may be ``None`` to clear), ``confirmed`` and ``no_project``
+    are all optional. Marking "no project" drops the assignment; assigning a
+    project drops the mark. Clearing the project also drops the confirm flag (nothing to
     confirm). Re-materialises the previously- and newly-linked projects so
     derived BAUPORTAL observations stay in sync. Returns the updated entry dict,
     ``None`` if the entry is missing, and raises :class:`ProjectNotFoundError`
@@ -117,11 +149,19 @@ def update_entry(db: Session, entry_id: int, payload: dict) -> dict | None:
 
     old_project_id = row.project_id
 
+    if payload.get("no_project") is not None:
+        row.no_project = bool(payload["no_project"])
+        if row.no_project:
+            row.project_id = None
+            row.confirmed = False
+
     if "project_id" in payload:
         project_id = payload["project_id"]
         if project_id is not None:
             ensure_projects_exist(db, [project_id])
         row.project_id = project_id
+        if project_id is not None:
+            row.no_project = False
         if project_id is None:
             row.confirmed = False
 
@@ -133,33 +173,56 @@ def update_entry(db: Session, entry_id: int, payload: dict) -> dict | None:
 
     recompute_for(db, [old_project_id, row.project_id])
 
-    names = project_name_map(db, [row.project_id, row.suggested_project_id])
-    return _entry_dict(row, names)
+    return _serialize(db, [row])[0]
 
 
-def confirm_all(db: Session) -> int:
-    """Confirm every assigned-but-unconfirmed entry in one step.
+def _open_rows(db: Session, entry_ids: list[int] | None) -> list[BauportalStatus]:
+    query = db.query(BauportalStatus).filter(
+        BauportalStatus.confirmed.is_(False), BauportalStatus.no_project.is_(False)
+    )
+    if entry_ids is not None:
+        query = query.filter(BauportalStatus.id.in_(entry_ids))
+    return query.all()
 
-    Skips entries without an assigned project. Re-materialises each affected
-    project once and returns the number of newly confirmed entries.
+
+def confirm_all(db: Session, entry_ids: list[int] | None = None) -> int:
+    """Confirm assigned entries and clear matches in one step.
+
+    An open entry qualifies if a project is assigned or the matcher is sure
+    about one (which is then assigned). ``entry_ids`` restricts the step to what
+    the caller has seen; ``None`` takes every qualifying entry. Re-materialises
+    each affected project once and returns the number of confirmed entries.
     """
 
-    rows = (
-        db.query(BauportalStatus)
-        .filter(
-            BauportalStatus.confirmed.is_(False),
-            BauportalStatus.project_id.isnot(None),
-        )
-        .all()
-    )
+    rows = _open_rows(db, entry_ids)
+    matches = _matches(db, rows)
     affected: set[int] = set()
+    confirmed = 0
     for row in rows:
+        if row.project_id is None:
+            match = matches.get(row.id)
+            row.project_id = match.sure_project_id if match else None
+        if row.project_id is None:
+            continue
         row.confirmed = True
-        if row.project_id is not None:
-            affected.add(row.project_id)
+        confirmed += 1
+        affected.add(row.project_id)
     db.commit()
 
     recompute_for(db, affected)
+    return confirmed
+
+
+def dismiss(db: Session, entry_ids: list[int]) -> int:
+    """Mark the listed open entries as "no project" in one step.
+
+    Entries with an assigned project are left alone. Returns the number marked.
+    """
+
+    rows = [r for r in _open_rows(db, entry_ids) if r.project_id is None]
+    for row in rows:
+        row.no_project = True
+    db.commit()
     return len(rows)
 
 

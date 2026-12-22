@@ -22,17 +22,17 @@ Für einen Abruf zwischendurch gehe zu [DB-Bauportal](/admin/bauportal-import) u
             body: `Die Tabelle zeigt pro Bauportal-Eintrag: den Kurztitel (mit Link zum Bauportal), die abgeleitete **Phase**, den Bauzeitraum und ein Feld zur Projektzuordnung.
 
 - Die Phase wird aus dem Bauportal-Status gemappt (z. B. \`Bau\`, \`In Betrieb\`). Steht dort **„kein Beitrag"**, liefert der Status keine verwertbare Phase — solche Einträge müssen nicht übernommen werden.
-- Ein \`✦\`-Vorschlag ist bereits vorbelegt. Prüfe ihn, passe ihn im Auswahlfeld an oder entferne ihn.
-- Gibt es das Projekt noch nicht, kannst du über **„Projekt fehlt?"** direkt einen **Projekt-Entwurf** anlegen; er wird dem Eintrag zugeordnet und bleibt zunächst unbestätigt (fertigstellen: [Anleitung: Projekt anlegen](/admin/anleitungen/projekt-anlegen)).
-- Mit dem Schalter **„Nur offene (unbestätigt)"** blendest du bereits übernommene Einträge aus, um den Rest abzuarbeiten.`,
+- Die Liste ist in vier Stapel geteilt: **Sicher** (ein Projekt passt eindeutig, \`✦\`), **Prüfen** (mögliche Projekte stehen als Knöpfe unter dem Auswahlfeld), **Ohne Projekt** (kein passendes Projekt gefunden, z. B. eine einzelne Brücke oder ein Stellwerk) und **Erledigt**.
+- Passt keines, klicke **„Kein Projekt"**. Der Eintrag verschwindet aus den offenen Stapeln; das Badge \`kein Projekt\` nimmt das zurück.
+- Gibt es das Projekt noch nicht, kannst du über **„Projekt fehlt?"** direkt einen **Projekt-Entwurf** anlegen; er wird dem Eintrag zugeordnet und bleibt zunächst unbestätigt (fertigstellen: [Anleitung: Projekt anlegen](/admin/anleitungen/projekt-anlegen)).`,
             exampleKey: "bauportal-table",
         },
         {
             key: "uebernehmen",
             title: "Übernehmen",
-            body: `Sobald einem Eintrag ein Projekt zugeordnet ist, erscheint in der Spalte **Übernehmen** ein Button **„Übernehmen"** — damit bestätigst du genau diese Zeile. Ohne Zuordnung steht dort das graue Badge \`offen\`, nach dem Bestätigen das grüne Badge \`aktiv\` (Klick darauf nimmt die Übernahme wieder zurück).
+            body: `In der Spalte **Übernehmen** bestätigst du genau diese Zeile. Ohne Zuordnung steht dort das graue Badge \`offen\`, nach dem Bestätigen das grüne Badge \`aktiv\` (Klick darauf nimmt die Übernahme wieder zurück).
 
-Mit **„Alle übernehmen (N)"** bestätigst du auf einen Schlag alle zugeordneten, noch offenen Einträge. N zeigt an, wie viele bereit sind (zugeordnet und unbestätigt). Zuordnungen lassen sich auch nach dem Übernehmen weiter anpassen.
+Im Stapel **Sicher** bestätigt **„Alle übernehmen (N)"** alle Zeilen auf einen Schlag, im Stapel **Ohne Projekt** legt **„Alle ohne Projekt ablegen (N)"** sie gesammelt ab. Überfliege die Liste vorher: Beides sind Vorschläge und lassen sich je Zeile zurücknehmen.
 
 > [!blue] Was dabei entsteht
 > Jede bestätigte Zuordnung erzeugt eine abgeleitete **Beobachtung** mit der Quelle \`Bauportal\`. Wie stark sie den angezeigten Stand beeinflusst, entscheidet die [Ableitung](/admin/anleitungen/projektfortschritt) (der neueste Bericht gewinnt, innerhalb eines Jahres das Vertrauen; mit 0.8 darf das Bauportal VIB und FinVe auch zurückstufen, gemeldet als Konflikt).`,

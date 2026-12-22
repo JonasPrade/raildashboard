@@ -1,8 +1,8 @@
 """DB-Bauportal importer (#47).
 
 Fetches the open project list from ``bauprojekte.deutschebahn.com`` and upserts
-one ``bauportal_status`` row per external project, with a fuzzy-matched
-suggestion. No scraping — the portal exposes a public JSON endpoint. Matching is
+one ``bauportal_status`` row per external project, with a matched
+suggestion (``services/bauportal_matching``). No scraping — the portal exposes a public JSON endpoint. Matching is
 only a suggestion; an editor confirms the match in the review UI, which sets
 ``project_id`` and triggers materialisation via ``sync_derived_observations``.
 
@@ -28,7 +28,6 @@ from sqlalchemy.orm import Session
 from dashboard_backend.celery_app import celery_app
 from dashboard_backend.database import Session as SessionLocal
 from dashboard_backend.models.projects.bauportal_status import BauportalStatus
-from dashboard_backend.models.projects.project import Project
 from dashboard_backend.models.routine_job_run import (
     JOB_BAUPORTAL,
     RUN_STATUS_ERROR,
@@ -37,8 +36,8 @@ from dashboard_backend.models.routine_job_run import (
     RoutineJobRun,
 )
 from dashboard_backend.services import job_lock
+from dashboard_backend.services.bauportal_matching import BauportalMatcher, candidate_projects
 from dashboard_backend.services.routine_jobs import retry_note, retry_or_fail, will_retry
-from dashboard_backend.tasks.vib_matching import suggest_project_for_bauportal
 
 logger = logging.getLogger(__name__)
 
@@ -85,9 +84,9 @@ def _coerce_float(value) -> float | None:
 def import_bauportal(db: Session, records: list[dict] | None = None) -> dict:
     """Fetch (unless ``records`` supplied) and upsert Bauportal rows.
 
-    Upserts by external ``id`` (``bauportal_id``). A confirmed ``project_id`` is
-    never overwritten on re-import; the fuzzy suggestion is refreshed only while
-    the entry is still unconfirmed. ``last_seen_at`` is set on every row the
+    Upserts by external ``id`` (``bauportal_id``). ``project_id`` and
+    ``no_project`` are decisions of a person and never touched; the clear match
+    (``suggested_project_id``) is refreshed while the entry is unconfirmed. ``last_seen_at`` is set on every row the
     API returns, ``status_changed_at`` only when ``status_raw`` changed (or the
     row is new). Returns a summary dict; ``changed_project_ids`` lists the
     projects whose *confirmed* entry changed its status.
@@ -97,7 +96,7 @@ def import_bauportal(db: Session, records: list[dict] | None = None) -> dict:
         records = fetch_bauportal_projects()
 
     # Archived projects are no matching candidates (feature-project-archive.md).
-    projects = db.query(Project).filter(Project.is_archived.is_(False)).all()
+    matcher = BauportalMatcher(candidate_projects(db))
 
     existing = {row.bauportal_id: row for row in db.query(BauportalStatus).all()}
     created = updated = skipped = status_changed = 0
@@ -111,7 +110,6 @@ def import_bauportal(db: Session, records: list[dict] | None = None) -> dict:
             skipped += 1
             continue
 
-        suggestion = suggest_project_for_bauportal(shorttitle, projects)
         row = existing.get(bauportal_id)
         is_new = row is None
         if is_new:
@@ -137,13 +135,8 @@ def import_bauportal(db: Session, records: list[dict] | None = None) -> dict:
         row.lat = _coerce_float(rec.get("lat"))
         row.lng = _coerce_float(rec.get("lng"))
         row.raw_json = json.dumps(rec, ensure_ascii=False)
-        # Refresh the suggestion while unconfirmed and pre-fill it into the
-        # assignment (like Fulda) so the editor only reviews/confirms it. A
-        # confirmed match is never touched.
         if not row.confirmed:
-            row.suggested_project_id = suggestion
-            if row.project_id is None:
-                row.project_id = suggestion
+            row.suggested_project_id = matcher.match(shorttitle).sure_project_id
 
         if is_new:
             created += 1
