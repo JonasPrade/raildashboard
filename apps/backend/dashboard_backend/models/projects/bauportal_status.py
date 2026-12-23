@@ -1,8 +1,8 @@
 """Raw record fetched from the DB-Bauportal open API (#47).
 
 One row per Bauportal project (`bauportal_id`). The importer upserts these from
-``GET bauprojekte.deutschebahn.com/api/getProjectsList`` and fuzzy-matches each
-to one of our projects. Once an editor confirms a match (``project_id`` set),
+``GET bauprojekte.deutschebahn.com/api/getProjectsList`` and matches each
+to one of our projects (``services/bauportal_matching``). Once an editor confirms a match (``project_id`` set),
 ``sync_derived_observations`` materialises a derived BAUPORTAL observation from
 ``status_raw``. The raw snapshot is kept so the mapping can be re-derived without
 re-fetching.
@@ -56,10 +56,10 @@ class BauportalStatus(Base):
         DateTime, default=datetime.utcnow, server_default=func.now(), nullable=False
     )
 
-    # Fuzzy-match suggestion (transient guidance for the review UI) and the
-    # assigned match. Mirroring the Fulda-Runde importer, the suggestion is
-    # pre-filled into ``project_id`` on import so the editor only reviews it;
-    # materialisation happens once ``confirmed`` is set (not on mere assignment).
+    # ``suggested_project_id`` is the clear match of the last fetch (the list
+    # computes suggestions live, feature-bauportal-matching.md). ``project_id``
+    # holds only what a person or agent assigned; materialisation happens once
+    # ``confirmed`` is set (not on mere assignment).
     suggested_project_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("project.id", ondelete="SET NULL"), nullable=True
     )
@@ -69,6 +69,12 @@ class BauportalStatus(Base):
     # Editor-confirmed the assigned match; only confirmed rows materialise a
     # derived BAUPORTAL observation.
     confirmed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+    # Editor decided that no project of ours belongs to this entry. Excludes it
+    # from the open queue; assigning a project clears the flag again.
+    no_project: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
 

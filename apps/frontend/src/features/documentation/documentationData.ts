@@ -217,7 +217,8 @@ export const featureHighlights: FeatureHighlight[] = [
             "Je Eintrag: Titel als Link (öffnet in neuem Tab), Status, Bauzeit und „Stand“ (letzter nächtlicher Abruf, der den Eintrag lieferte)",
             "Das Bauportal wird jede Nacht um 02:40 Uhr abgerufen. Als Beobachtung im Planungsstand zählt nur ein Statuswechsel, datiert auf den Tag des Wechsels – ein erneutes Sehen desselben Status macht das Bauportal nicht zur „neuesten“ Quelle",
             "Die Karte und ihr Eintrag im Inhaltsverzeichnis erscheinen nur, wenn mindestens ein bestätigter Eintrag einen Link hat – sonst fehlt sie ganz",
-            "Unbestätigte Vorschläge aus dem Bauportal-Import werden nicht angezeigt"
+            "Unbestätigte Vorschläge aus dem Bauportal-Import werden nicht angezeigt",
+            "Die Prüfseite (Admin → DB-Bauportal) sortiert offene Einträge in „Sicher“, „Prüfen“ und „Ohne Projekt“; sichere Treffer und Einträge ohne Projekt lassen sich gesammelt abschließen"
         ]
     },
     {

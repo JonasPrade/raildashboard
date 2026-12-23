@@ -7,6 +7,13 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 
+class BauportalCandidate(BaseModel):
+    """One project the matcher considers for an open entry."""
+
+    id: int
+    name: str
+
+
 class BauportalEntrySchema(BaseModel):
     """One fetched Bauportal record with its suggested / confirmed match."""
 
@@ -35,6 +42,12 @@ class BauportalEntrySchema(BaseModel):
     project_id: int | None = None
     project_name: str | None = None
     confirmed: bool = False
+    # Verdict of the matcher for open entries without a project:
+    # „sicher“, „pruefen“ or „keins“; null otherwise.
+    match_kind: str | None = None
+    candidates: list[BauportalCandidate] = []
+    # A person decided that no project belongs to the entry.
+    no_project: bool = False
 
 
 class BauportalImportSummary(BaseModel):
@@ -51,17 +64,34 @@ class BauportalImportSummary(BaseModel):
 
 
 class BauportalUpdateInput(BaseModel):
-    """Set the assigned project and/or confirm the match for one entry.
+    """Set the assigned project, confirm the match or mark "no project".
 
-    Both fields are optional; ``project_id`` may be ``null`` to clear the match.
+    All fields are optional; ``project_id`` may be ``null`` to clear the match.
     """
 
     project_id: int | None = None
     confirmed: bool | None = None
+    no_project: bool | None = None
+
+
+class BauportalConfirmInput(BaseModel):
+    """Restrict the bulk confirmation to the listed entries."""
+
+    entry_ids: list[int] | None = None
+
+
+class BauportalDismissInput(BaseModel):
+    """Entries to mark as "no project"."""
+
+    entry_ids: list[int]
+
+
+class BauportalDismissSummary(BaseModel):
+    dismissed: int
 
 
 class BauportalConfirmSummary(BaseModel):
-    """Result of confirming all assigned entries at once."""
+    """Result of confirming several entries at once."""
 
     confirmed: int
 

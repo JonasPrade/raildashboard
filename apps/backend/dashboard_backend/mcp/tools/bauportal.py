@@ -6,7 +6,7 @@ Same right as the REST endpoints (``progress.edit``), also for reading.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -30,6 +30,9 @@ _COMPACT = (
     "suggested_project_id",
     "suggested_project_name",
     "confirmed",
+    "match_kind",
+    "candidates",
+    "no_project",
     "fetched_at",
     "status_changed_at",
     "last_seen_at",
@@ -49,6 +52,7 @@ def list_bauportal_entries(
     project_id: int | None = None,
     only_unconfirmed: bool = False,
     only_without_project: bool = False,
+    match_kind: Literal["sicher", "pruefen", "keins"] | None = None,
     limit: int = 100,
     offset: int = 0,
     *,
@@ -61,7 +65,11 @@ def list_bauportal_entries(
     (last nightly fetch that saw it). Unconfirmed first.
     search: part of the title. project_id: entries assigned to this project.
     only_unconfirmed: not yet confirmed. only_without_project: no project
-    assigned. Paged with limit/offset; ``total`` counts all matches. One entry
+    assigned. match_kind filters the open entries by the matcher's verdict:
+    sicher (one clear project, safe to assign), pruefen (look at
+    ``candidates``), keins (no project found). ``no_project`` marks entries a
+    person or agent has decided belong to no project; they are left out of a
+    match_kind filter. Paged with limit/offset; ``total`` counts all matches. One entry
     in full (raw record, mapped phase): get_bauportal_entry."""
     require(get_principal(ctx), PERMISSION)
     limit = max(1, min(limit, 500))
@@ -73,6 +81,8 @@ def list_bauportal_entries(
             project_id=project_id,
             only_without_project=only_without_project,
         )
+    if match_kind is not None:
+        rows = [r for r in rows if r["match_kind"] == match_kind and not r["no_project"]]
     page = rows[max(offset, 0) : max(offset, 0) + limit]
     return {
         "total": len(rows),
@@ -98,6 +108,7 @@ def assign_bauportal_entry(
     project_id: int | None = None,
     confirmed: bool | None = None,
     clear_project: bool = False,
+    no_project: bool | None = None,
     *,
     ctx: Context,
 ) -> dict[str, Any]:
@@ -109,7 +120,9 @@ def assign_bauportal_entry(
       entries feed the planning state — the derived BAUPORTAL observation of
       the affected projects is re-materialised right away. confirmed=false
       withdraws the confirmation.
-    Give at least one of project_id, clear_project, confirmed."""
+    - no_project=true: no project belongs to this entry (drops an assignment
+      and takes it off the open queue); false takes that back
+    Give at least one of project_id, clear_project, confirmed, no_project."""
     require(get_principal(ctx), PERMISSION)
     if project_id is not None and clear_project:
         raise ToolError("project_id und clear_project schließen sich aus.")
@@ -120,8 +133,14 @@ def assign_bauportal_entry(
         payload["project_id"] = None
     if confirmed is not None:
         payload["confirmed"] = confirmed
+    if no_project is not None:
+        if no_project and project_id is not None:
+            raise ToolError("project_id und no_project schließen sich aus.")
+        payload["no_project"] = no_project
     if not payload:
-        raise ToolError("Nichts zu tun: project_id, clear_project oder confirmed angeben.")
+        raise ToolError(
+            "Nichts zu tun: project_id, clear_project, confirmed oder no_project angeben."
+        )
     with tool_session(ctx) as db:
         try:
             entry = bauportal_crud.update_entry(db, entry_id, payload)

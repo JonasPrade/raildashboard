@@ -20,7 +20,10 @@ from dashboard_backend.models.routine_job_run import JOB_BAUPORTAL
 from dashboard_backend.models.users import User
 from dashboard_backend.routing.auth_router import AuthRouter
 from dashboard_backend.schemas.bauportal import (
+    BauportalConfirmInput,
     BauportalConfirmSummary,
+    BauportalDismissInput,
+    BauportalDismissSummary,
     BauportalEntrySchema,
     BauportalUpdateInput,
 )
@@ -67,9 +70,19 @@ def list_bauportal_entries(
     response_model=BauportalConfirmSummary,
     dependencies=[_require_edit],
 )
-def confirm_all_bauportal(db: Session = Depends(get_db)):
-    """Confirm all assigned, still-open entries in one step."""
-    return {"confirmed": bauportal_crud.confirm_all(db)}
+def confirm_all_bauportal(
+    body: BauportalConfirmInput | None = None,
+    db: Session = Depends(get_db),
+):
+    """Confirm open entries that have a project or a clear match."""
+    entry_ids = body.entry_ids if body else None
+    return {"confirmed": bauportal_crud.confirm_all(db, entry_ids)}
+
+
+@router.post("/dismiss", response_model=BauportalDismissSummary, dependencies=[_require_edit])
+def dismiss_bauportal(body: BauportalDismissInput, db: Session = Depends(get_db)):
+    """Mark open entries as "no project" in one step."""
+    return {"dismissed": bauportal_crud.dismiss(db, body.entry_ids)}
 
 
 @router.patch("/entries/{entry_id}", response_model=BauportalEntrySchema, dependencies=[_require_edit])

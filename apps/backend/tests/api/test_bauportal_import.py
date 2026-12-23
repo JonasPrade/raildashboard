@@ -154,13 +154,67 @@ def test_update_missing_entry_404(client, create_user, monkeypatch):
 
 def test_confirm_all(client, create_user, monkeypatch):
     create_user("editor-bp7", "pass123", UserRole.editor)
-    monkeypatch.setattr(bauportal_route.bauportal_crud, "confirm_all", lambda db: 14)
+    monkeypatch.setattr(bauportal_route.bauportal_crud, "confirm_all", lambda db, ids=None: 14)
     resp = client.post(
         "/api/v1/import/bauportal/confirm-all",
         headers=basic_auth_header("editor-bp7", "pass123"),
     )
     assert resp.status_code == 200
     assert resp.json() == {"confirmed": 14}
+
+
+# --- suggestions, bulk steps and "no project" ----------------------------------
+
+
+def _open(db, bauportal_id: int, title: str, **kwargs):
+    from dashboard_backend.models.projects.bauportal_status import BauportalStatus
+
+    row = BauportalStatus(
+        bauportal_id=bauportal_id,
+        shorttitle=title,
+        status_raw="Projekt in der Bauphase",
+        **kwargs,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def test_bulk_steps_touch_only_what_the_matcher_allows(client, db_session, create_user):
+    from dashboard_backend.models.projects.project import Project
+
+    create_user("editor-bp8", "pass123", UserRole.editor)
+    auth = basic_auth_header("editor-bp8", "pass123")
+    station = Project(name="Bahnhof Fangschleuse")
+    line = Project(name="ABS Berlin – Dresden")
+    db_session.add_all([station, line])
+    db_session.commit()
+    sure = _open(db_session, 9001, "Fangschleuse Bahnhof")
+    none = _open(db_session, 9002, "Elsterberg Durchlass")
+    chosen = _open(db_session, 9003, "Zeitz ESTW", project_id=line.id)
+    base = "/api/v1/import/bauportal"
+
+    entries = {e["id"]: e for e in client.get(f"{base}/entries", headers=auth).json()}
+    assert entries[sure.id]["match_kind"] == "sicher"
+    assert entries[sure.id]["suggested_project_id"] == station.id
+    assert entries[sure.id]["project_id"] is None
+    assert entries[none.id]["match_kind"] == "keins"
+    assert entries[chosen.id]["match_kind"] is None
+
+    ids = [sure.id, none.id, chosen.id]
+    res = client.post(f"{base}/dismiss", json={"entry_ids": [none.id, chosen.id]}, headers=auth)
+    assert res.json() == {"dismissed": 1}  # an assigned entry is never dismissed
+    res = client.post(f"{base}/confirm-all", json={"entry_ids": ids}, headers=auth)
+    assert res.json() == {"confirmed": 2}
+
+    entries = {e["id"]: e for e in client.get(f"{base}/entries", headers=auth).json()}
+    assert entries[sure.id]["project_id"] == station.id and entries[sure.id]["confirmed"]
+    assert entries[none.id]["no_project"] and not entries[none.id]["confirmed"]
+
+    res = client.patch(f"{base}/entries/{none.id}", json={"project_id": line.id}, headers=auth)
+    assert res.json()["no_project"] is False
+    res = client.patch(f"{base}/entries/{none.id}", json={"no_project": True}, headers=auth)
+    assert res.json()["project_id"] is None and res.json()["no_project"] is True
 
 
 # --- public project read (#287) ------------------------------------------------

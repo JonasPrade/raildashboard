@@ -23,6 +23,8 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bauportal_sample.j
 class FakeProject:
     id: int
     name: str
+    aliases: list | None = None
+    superior_project_id: int | None = None
 
 
 # --- status → phase mapping --------------------------------------------------
@@ -116,8 +118,8 @@ class _FakeSession:
         self.added: list = []
         self.commits = 0
 
-    def query(self, model):
-        if model is Project:
+    def query(self, model, *_columns):
+        if model is Project.id:  # candidate_projects() selects columns
             return _FakeQuery(self._projects)
         if model is BauportalStatus:
             return _FakeQuery(self._existing)
@@ -152,9 +154,8 @@ def test_import_creates_rows_and_suggestions():
     matched = next(r for r in db.added if r.bauportal_id == target["id"])
     assert matched.suggested_project_id == 99
     assert matched.status_raw == "Projekt in der Bauphase"
-    # Suggestion is pre-filled into the assignment (like Fulda) but stays
-    # unconfirmed, so it does not materialise until an editor confirms it.
-    assert matched.project_id == 99
+    # The import only suggests; assigning is the editor's decision.
+    assert matched.project_id is None
     assert not matched.confirmed
 
 

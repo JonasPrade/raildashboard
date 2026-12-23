@@ -470,19 +470,18 @@ und werden nicht ins Changelog geschrieben.
   `status_raw` neu gesetzt, sonst wäre das Bauportal durch den nächtlichen Abruf jeden Tag
   die „neueste“ Quelle. Der „Stand“ auf der Projektseite kommt aus `last_seen_at` (jeder
   Lauf). Bis dahin galt `observed_date = fetched_at` (nur beim ersten Abruf gesetzt).
-- **Pipeline (`tasks/bauportal.py`):** Fetch → Upsert je `bauportal_id` → Fuzzy-Match auf
-  `Project.name` (`suggest_project_for_bauportal`, analog `vib_matching`) → `suggested_project_id`.
+- **Pipeline (`tasks/bauportal.py`):** Fetch → Upsert je `bauportal_id` → Abgleich mit den
+  Projekten (`services/bauportal_matching`, `feature-bauportal-matching.md`) →
+  `suggested_project_id` (nur eindeutige Treffer).
   **Seit 2026-11-01** läuft die Pipeline als Celery-Task `refresh_bauportal` mit
   Laufnachweis in `routine_job_run` (`job = bauportal`), täglich 02:40 zeitgesteuert vom
   Dienst `scheduler`. Danach werden die Projekte neu berechnet, deren bestätigter Eintrag
   den Status gewechselt hat. Der Knopf bleibt: `POST /import/bauportal/fetch` reiht
   denselben Task ein (`202` + `task_id`, `409` während eines Laufs); siehe
   `feature-routine-abrufe.md`. Bis dahin lief die Pipeline synchron im Endpunkt.
-- **Review-UI = Fulda-Parität (`BauportalImportPage`):** Der Vorschlag wird beim Import direkt in
-  `project_id` **vorbefüllt** (unbestätigt), statt nur als graue Nebenspalte zu erscheinen.
-  Reihenfolge-unabhängige Suche (`filterProjectOption`), per-Zeile „Übernehmen"-Toggle
-  (optimistische Zwischenspeicherung), Kopf-Button **„Alle übernehmen (N)"**
-  (`POST /confirm-all` → `confirm_all`). Erst **`confirmed`** materialisiert die abgeleitete
+- **Review-UI (`BauportalImportPage`):** Stapel Sicher / Prüfen / Ohne Projekt / Erledigt, siehe
+  `feature-bauportal-matching.md` (ersetzt seit 2026-12-22 die Vorbefüllung von `project_id`).
+  Sammelschritte `POST /confirm-all` und `POST /dismiss`. Erst **`confirmed`** materialisiert die abgeleitete
   Beobachtung — `sync_derived_observations` filtert Bauportal jetzt auf `project_id AND confirmed`
   (wie Medien/Fulda). Migration `20260705001` backfillt `confirmed=true` für bestehende Matches, damit
   deren Beobachtungen erhalten bleiben. `PATCH /entries/{id}` (`update_entry`) setzt `project_id`

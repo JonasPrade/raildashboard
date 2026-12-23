@@ -1959,9 +1959,29 @@ export interface paths {
         put?: never;
         /**
          * Confirm All Bauportal
-         * @description Confirm all assigned, still-open entries in one step.
+         * @description Confirm open entries that have a project or a clear match.
          */
         post: operations["confirm_all_bauportal_api_v1_import_bauportal_confirm_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import/bauportal/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Bauportal
+         * @description Mark open entries as "no project" in one step.
+         */
+        post: operations["dismiss_bauportal_api_v1_import_bauportal_dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3719,12 +3739,43 @@ export interface components {
             project_ids: number[];
         };
         /**
+         * BauportalCandidate
+         * @description One project the matcher considers for an open entry.
+         */
+        BauportalCandidate: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BauportalConfirmInput
+         * @description Restrict the bulk confirmation to the listed entries.
+         */
+        BauportalConfirmInput: {
+            /** Entry Ids */
+            entry_ids?: number[] | null;
+        };
+        /**
          * BauportalConfirmSummary
-         * @description Result of confirming all assigned entries at once.
+         * @description Result of confirming several entries at once.
          */
         BauportalConfirmSummary: {
             /** Confirmed */
             confirmed: number;
+        };
+        /**
+         * BauportalDismissInput
+         * @description Entries to mark as "no project".
+         */
+        BauportalDismissInput: {
+            /** Entry Ids */
+            entry_ids: number[];
+        };
+        /** BauportalDismissSummary */
+        BauportalDismissSummary: {
+            /** Dismissed */
+            dismissed: number;
         };
         /**
          * BauportalEntrySchema
@@ -3770,23 +3821,38 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Match Kind */
+            match_kind?: string | null;
+            /**
+             * Candidates
+             * @default []
+             */
+            candidates: components["schemas"]["BauportalCandidate"][];
+            /**
+             * No Project
+             * @default false
+             */
+            no_project: boolean;
         };
         /**
          * BauportalUpdateInput
-         * @description Set the assigned project and/or confirm the match for one entry.
+         * @description Set the assigned project, confirm the match or mark "no project".
          *
-         *     Both fields are optional; ``project_id`` may be ``null`` to clear the match.
+         *     All fields are optional; ``project_id`` may be ``null`` to clear the match.
          */
         BauportalUpdateInput: {
             /** Project Id */
             project_id?: number | null;
             /** Confirmed */
             confirmed?: boolean | null;
+            /** No Project */
+            no_project?: boolean | null;
         };
         /** Body_start_constituency_import_api_v1_parliament_constituencies_import_post */
         Body_start_constituency_import_api_v1_parliament_constituencies_import_post: {
             /**
              * Geojson
+             * Format: binary
              * @description Wahlkreisgeometrien als GeoJSON (WGS 84)
              */
             geojson: string;
@@ -3800,26 +3866,38 @@ export interface components {
         };
         /** Body_start_parse_api_v1_import_gvfg_parse_post */
         Body_start_parse_api_v1_import_gvfg_parse_post: {
-            /** Pdf */
+            /**
+             * Pdf
+             * Format: binary
+             */
             pdf: string;
         };
         /** Body_start_parse_api_v1_import_haushalt_parse_post */
         Body_start_parse_api_v1_import_haushalt_parse_post: {
-            /** Pdf */
+            /**
+             * Pdf
+             * Format: binary
+             */
             pdf: string;
             /** Year */
             year: number;
         };
         /** Body_start_parse_api_v1_import_infraplan_parse_post */
         Body_start_parse_api_v1_import_infraplan_parse_post: {
-            /** Pdf */
+            /**
+             * Pdf
+             * Format: binary
+             */
             pdf: string;
             /** Year */
             year: number;
         };
         /** Body_start_vib_parse_api_v1_import_vib_parse_post */
         Body_start_vib_parse_api_v1_import_vib_parse_post: {
-            /** Pdf */
+            /**
+             * Pdf
+             * Format: binary
+             */
             pdf: string;
             /** Year */
             year: number;
@@ -3835,12 +3913,18 @@ export interface components {
         };
         /** Body_upload_attachment_api_v1_projects_texts__text_id__attachments_post */
         Body_upload_attachment_api_v1_projects_texts__text_id__attachments_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_pdf_api_v1_import_condition_reports__year__pdf_post */
         Body_upload_pdf_api_v1_import_condition_reports__year__pdf_post: {
-            /** Pdf */
+            /**
+             * Pdf
+             * Format: binary
+             */
             pdf: string;
         };
         /** BudgetSummarySchema */
@@ -13578,7 +13662,11 @@ export interface operations {
                 session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BauportalConfirmInput"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -13587,6 +13675,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BauportalConfirmSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_bauportal_api_v1_import_bauportal_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BauportalDismissInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BauportalDismissSummary"];
                 };
             };
             /** @description Validation Error */
