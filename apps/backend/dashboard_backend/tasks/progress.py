@@ -1,11 +1,10 @@
 """Celery task for the planning state (Planungsstand).
 
 ``recompute_all_progress_task`` — the full resync over every project. Started
-weekly by the scheduler (Sundays 03:10, ``user_id = None``) and by hand from the
-admin page „Planungsstand · Konflikte“ — e.g. after a deploy that changes the
-derivation (a new source such as the GVFG-Bundesprogramm). In daily operation
-the lazy resync on read keeps single projects current, and the nightly
-Bauportal run recomputes the projects whose Bauportal status changed.
+daily by the scheduler (03:10, ``user_id = None``) and by hand from the admin
+page „Planungsstand · Konflikte“. ``auto_recompute_progress_task`` is the same
+run, queued after a deploy and after a change to an input of the derivation
+(``services/auto_recompute.py``).
 
 Every run leaves a row in ``routine_job_run`` (job ``progress_recompute``),
 also when it fails. The caller holds the job lock and passes its token; the
@@ -27,7 +26,7 @@ from dashboard_backend.models.routine_job_run import (
     RUN_STATUS_SUCCESS,
     RoutineJobRun,
 )
-from dashboard_backend.services import job_lock
+from dashboard_backend.services import auto_recompute, job_lock
 
 
 @celery_app.task(bind=True)
@@ -35,9 +34,25 @@ def recompute_all_progress_task(
     self, user_id: int | None = None, lock_token: str | None = None
 ) -> dict:
     """Resync derived observations, headline and dates of all projects."""
+    return _run(self, user_id, lock_token)
 
+
+@celery_app.task(bind=True, max_retries=None)
+def auto_recompute_progress_task(self) -> dict:
+    """The run queued by ``services.auto_recompute`` after a change or a deploy.
+    Waits while another recompute holds the job lock: that one may have read the
+    data before the change."""
+    try:
+        token = job_lock.acquire(JOB_PROGRESS_RECOMPUTE)
+    except job_lock.JobAlreadyRunning:
+        raise self.retry(countdown=auto_recompute.DELAY_SECONDS)
+    auto_recompute.clear_pending()
+    return _run(self, None, token)
+
+
+def _run(task, user_id: int | None, lock_token: str | None) -> dict:
     def report(done: int, total: int) -> None:
-        self.update_state(
+        task.update_state(
             state="PROGRESS",
             meta={
                 "step": "recompute",
@@ -48,6 +63,7 @@ def recompute_all_progress_task(
         )
 
     db = Session()
+    db.info[auto_recompute.SKIP] = True
     try:
         run = RoutineJobRun(
             job=JOB_PROGRESS_RECOMPUTE,

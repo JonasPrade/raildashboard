@@ -255,6 +255,8 @@ src/
 | Filter / view state (shareable via URL) | **URL search params** (`useSearchParams`) | Component or page level |
 | Local UI state (modal open, slider value) | **React `useState`** | Component level |
 
+After every successful mutation all project-data views are marked stale (`src/lib/invalidateProjectData.ts`); a new query that shows project data is added to its list.
+
 Do **not** introduce Zustand or Redux. The project intentionally avoids client-side global stores.
 
 **React Query hook naming:**

@@ -115,6 +115,10 @@ class _MemoryStore:
                 return True
             return False
 
+    def delete(self, key: str) -> None:
+        with self._mutex:
+            self._data.pop(key, None)
+
     def clear(self) -> None:
         with self._mutex:
             self._data.clear()
@@ -135,6 +139,9 @@ class _RedisStore:
 
     def release(self, key: str, value: str) -> bool:
         return bool(self._client.eval(_RELEASE_SCRIPT, 1, key, value))
+
+    def delete(self, key: str) -> None:
+        self._client.delete(key)
 
     def extend(self, key: str, value: str, ttl: int) -> bool:
         return bool(self._client.eval(_EXTEND_SCRIPT, 1, key, value, ttl))
@@ -212,3 +219,11 @@ def extend(job: str, token: str | None, ttl: int) -> None:
             _get_store().extend(KEY_PREFIX + job, raw, ttl)
     except Exception:  # noqa: BLE001
         logger.warning("Could not extend routine lock for %s", job, exc_info=True)
+
+
+def drop(job: str) -> None:
+    """Remove the lock of ``job`` whoever holds it. Never raises."""
+    try:
+        _get_store().delete(KEY_PREFIX + job)
+    except Exception:  # noqa: BLE001 — the TTL frees it anyway
+        logger.warning("Could not drop routine lock for %s", job, exc_info=True)

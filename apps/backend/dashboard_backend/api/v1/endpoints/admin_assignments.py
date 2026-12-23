@@ -58,9 +58,9 @@ def get_progress_conflicts(
 def start_progress_recompute(
     current_user: User = Depends(require_permission("progress.edit")),
 ) -> TaskLaunchResponse:
-    """Recompute the planning state of every project (Celery) — needed after a
-    deploy that changes the derivation; the lazy resync only covers projects
-    that are read. The same job runs every Sunday from the scheduler; ``409``
+    """Recompute the planning state of every project (Celery) by hand. The same
+    job runs daily from the scheduler, after every deploy and after input
+    changes (``services/auto_recompute.py``); ``409``
     while a run is going (feature-routine-abrufe.md)."""
     from dashboard_backend.models.routine_job_run import JOB_PROGRESS_RECOMPUTE
     from dashboard_backend.services import job_lock, routine_jobs

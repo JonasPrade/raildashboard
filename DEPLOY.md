@@ -52,9 +52,10 @@ ausführen (lokal im Checkout: `make docker-refresh-progress-dates`). Das füllt
 Termin-Cache der Projektlisten; bis dahin sind dort die Bau- und IB-Termine leer. Es ist
 idempotent, und ein Rollback braucht es nicht.
 
-Ändert ein Deploy die Ableitung des Planungsstands (z. B. eine neue Quelle), danach einmal
-unter *Einstellungen → Planungsstand-Konflikte* „Alle Projekte neu berechnen“ drücken (läuft
-im Worker, der Weg der Wahl; läuft sonst sonntags 03:10 von selbst) oder auf dem Server
+Nach jedem Deploy (und Rollback) berechnet der Worker den Planungsstand aller Projekte von
+selbst neu, ein Handgriff ist nicht nötig. Nur wenn `ROUTINE_JOBS_ENABLED=false` gesetzt ist:
+unter *Einstellungen → Planungsstand-Konflikte* „Alle Projekte neu berechnen“ drücken oder
+auf dem Server
 
 ```bash
 cd /srv/raildashboard
@@ -275,7 +276,7 @@ unset GHCR_PAT
    `exited`; er ist dort nicht eingetragen und darf es auch nicht werden.
 
    **Nicht gegen 04:05 ausrollen**: in diesem Fenster sind alle Container gestoppt.
-   Die zeitgesteuerten Abrufe des `scheduler` (02:40, montags 02:50, sonntags 03:10)
+   Die zeitgesteuerten Abrufe des `scheduler` (02:40, montags 02:50, 03:10)
    liegen alle davor; ein Termin, der in einen Stopp fiele, wird nicht nachgeholt
    (`docs/features/feature-routine-abrufe.md`).
 

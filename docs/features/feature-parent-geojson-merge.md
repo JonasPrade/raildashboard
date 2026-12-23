@@ -62,6 +62,9 @@ seine Geometrie selbst pflegen — die Kaskade stoppt dann an ihm. Siehe
 - [ ] Subprojekte ohne Geometrie werden ignoriert; vorhandene Kinder-Features bleiben erhalten.
 - [ ] Hat kein Kind eine Geometrie, ist `geojson_representation` des Parents `None`.
 - [ ] Die Kaskade läuft synchron im selben DB-Request.
+- [ ] Auch Löschen (wie Archivieren und Zusammenführen) eines Subprojekts stößt die Kaskade an
+      (Geometrie, Wahlkreise, Planungsstand der Vorfahren; #298). Bleibt kein Subprojekt übrig,
+      behält der Parent seine Geometrie.
 
 ## Technische Notizen
 

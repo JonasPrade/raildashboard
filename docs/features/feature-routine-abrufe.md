@@ -52,9 +52,9 @@ Stapel EKS-2026-007), jeweils nach Empfehlung. W5 am 2026-11-01 (offener Punkt g
 | W1 | Abgeordnetenstand zeitgesteuert, obwohl `feature-abgeordnete.md` das ausschloss? | **Ja.** Der Ausschluss ist dort datiert ersetzt, der Knopf bleibt. | manuell lassen |
 | W2 | Welches Datum trägt eine Bauportal-Beobachtung? | **Zwei Felder:** `status_changed_at` (= `observed_date`, nur bei echtem Statuswechsel) und `last_seen_at` (= „Stand“, jeder Lauf). | `fetched_at` je Lauf setzen (Bauportal wäre jeden Tag „neueste“ Quelle); so lassen |
 | W3 | Bauportal als Celery-Job? | **Ja**, mit Laufnachweis in `routine_job_run` (siehe W5). `feature-worker-status.md` ist korrigiert. | nur die Doku korrigieren |
-| W4 | Planungsstand regelmäßig neu berechnen? | **Ja:** wöchentlich alle Projekte, zusätzlich nach jedem Bauportal-Lauf die betroffenen. | nur nach dem Bauportal-Lauf; gar nicht |
+| W4 | Planungsstand regelmäßig neu berechnen? | **Ja:** täglich alle Projekte (bis 2026-12-22 wöchentlich; siehe „Automatische Neuberechnung“), zusätzlich nach jedem Bauportal-Lauf die betroffenen. | nur nach dem Bauportal-Lauf; gar nicht |
 | E1 | Mechanismus | **Eigener Compose-Dienst `scheduler`** mit `celery beat`. | Worker `-B`, Host-Cron/systemd-Timer, „beim Lesen veraltet → nachladen“ |
-| E2 | Intervalle (Europe/Berlin) | **Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung sonntags 03:10** | alles wöchentlich; Abgeordnete monatlich |
+| E2 | Intervalle (Europe/Berlin) | **Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung täglich 03:10** | alles wöchentlich; Abgeordnete monatlich |
 | E3 | Sichtbarkeit | **`/admin/system`: Block „Zeitgesteuerte Abrufe“ + Badge** | nur Fachseiten; zusätzlich Benachrichtigung |
 | E4 | Sperre, Wiederholung, Abschalten | **Redis-Lock je Job, bis 3 Wiederholungen bei Netzfehlern, `ROUTINE_JOBS_ENABLED`** | Schalter je Job in der Oberfläche; keine Sperre |
 | E5 | Was bleibt manuell | **Knöpfe bleiben, Bestätigung beim Menschen, kein MCP-Abruf** | Knöpfe entfernen; Abruf über MCP |
@@ -87,6 +87,26 @@ Tag als „neueste“ Quelle. Nach dem Grundsatz „Die neuere Quelle gewinnt“
 (`docs/architecture.md`) würde jeder Konflikt mit einer vertrauenswürdigeren, älteren
 Meldung dann täglich erneuert. Eine neue Beobachtung ist aber nur ein Statuswechsel, kein
 bloßes „wieder gesehen“.
+
+## Automatische Neuberechnung (2026-12-22)
+
+Anlass: Nach Regeländerungen (PR #452, #456, #458, #459) blieben in Listen und Karte falsche
+Stände stehen, bis jemand „Alle Projekte neu berechnen“ drückte. Mehrere Schreibwege (z. B.
+Import-Bestätigungen, Infraplan-Zuordnungen) rechneten die betroffenen Projekte nicht neu.
+
+`services/auto_recompute.py` reiht deshalb selbst einen vollen Lauf ein:
+
+- **nach jedem Deploy und Rollback**, beim Start des Workers (`worker_ready`); er startet erst,
+  wenn das Backend gesund ist, also nach den Migrationen;
+- **nach jeder Änderung an einer Quelle der Ableitung** (Projekt, FinVe, VIB, GVFG, Infraplan,
+  Fulda, Bauportal, Medien, BVWP, manuelle Beobachtungen und Overrides), egal über welchen Weg
+  (REST, MCP, Import-Task, Skript). Erkannt wird das an den Session-Events, nicht je Endpunkt.
+
+Anfragen werden gebündelt (60 s Vorlauf, nur eine wartende Anfrage). Läuft gerade eine
+Neuberechnung, wartet die neue. Bloßes Lesen (Lazy-Resync) reiht nichts ein.
+`ROUTINE_JOBS_ENABLED=false` schaltet auch das ab. Es braucht keine Änderung an `compose.yaml`.
+Löschen eines Teilprojekts und das Setzen einer Sammel-FinVe-Phase rechnen die betroffenen
+Projekte zusätzlich sofort neu (#298).
 
 ## Verhalten
 
@@ -237,7 +257,7 @@ Wo der Code steht und wo er von den technischen Schritten oben abweicht:
   Lauf kennt. Der Status-Endpunkt nimmt für die Abgeordneten den jüngeren der beiden.
 - **Badge:** „noch nie erfolgreich gelaufen“ zählt als „länger als das doppelte Intervall“.
   Direkt nach dem Deploy zeigt das Badge deshalb an, bis jeder Job einmal gelaufen ist
-  (Bauportal: nächste Nacht; Neuberechnung: Sonntag) — oder bis man die Knöpfe drückt.
+  (Bauportal: nächste Nacht; Neuberechnung: direkt nach dem Worker-Start) — oder bis man die Knöpfe drückt.
 - **Abgeordnete:** `ImportRunSchema` liefert `triggered_by_user_id` und
   `triggered_by_username`; `/admin/abgeordnete` zeigt „Zeitplan“ bzw. „von <Name>“.
 - **Bauportal-Seite:** `POST /import/bauportal/fetch` antwortet `202` + `task_id`; die Seite
