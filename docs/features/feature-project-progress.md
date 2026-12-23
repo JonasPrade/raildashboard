@@ -677,10 +677,12 @@ führt. Mapper `gvfg_entry_to_specs` in `services/progress_materialization.py`, 
 - **MAIN — eine Beobachtung, die stärkste dieser Aussagen** (mehrere mit gleichem
   Gewicht und Datum ließen bei Gleichstand nicht sicher die richtige gewinnen):
   - „Inbetriebnahme tats.“ **vor** dem Standjahr → `IN_BETRIEB` (W2),
-  - Lph wie bei den GVFG-Zeilen des Infraplans (`5 - 9`, `8` → `BAU`; `3 - 4` →
-    `GENEHMIGUNGSPLANUNG`; `1 - 2` → `VORPLANUNG`), zusätzlich eine alleinstehende `9`
-    (Objektbetreuung) → `IN_BETRIEB`; Spannen über die Grenzen (`1 - 9`, `4 - 8`) und
-    Listen (`4, 9`, `1 - 3 / 5 - 9`) sagen nichts (W1),
+  - Lph: `5 - 9`, `8` → `BAU`; `3 - 4` → `GENEHMIGUNGSPLANUNG`; `1 - 2` →
+    `VORPLANUNG`; eine alleinstehende `9` (Objektbetreuung) → `IN_BETRIEB`. Spannen
+    über die Grenzen (`1 - 4`, `4 - 8`) zählen mit dem unteren Ende als „mindestens“:
+    Konfidenz 0.3 (über der Schwelle, unter allen anderen Meldungen, altert nicht),
+    Notiz „mindestens“. Listen (`4, 9`, `1 - 3 / 5 - 9`) sagen nichts (W1). Anders als
+    die GVFG-Zeilen des Infraplans, wo Spannen weiter nichts sagen.
   - Baubeginn im oder vor dem Standjahr → `BAU` (W3).
   Die Notiz nennt alle Gründe („GVFG 2025–2029: Inbetriebnahme 2017, Lph 5 - 9“).
 - **Erwartete Inbetriebnahme** (`is_expected`, 31.12. des Jahres, Präzision MONTH = Fahrplanwechsel 12/JJJJ): „Inbetriebnahme
@@ -701,7 +703,7 @@ führt. Mapper `gvfg_entry_to_specs` in `services/progress_materialization.py`, 
   Vorhaben ist kein sicherer Beleg für die Inbetriebnahme.
 
 **Entscheidungen (Widerspruchs-Check 2026-10-22):** W1 Lph `9` → In Betrieb, gemischte
-Angaben → nichts · W2 „tats.“ vor dem Standjahr = In Betrieb, sonst erwartete IBN;
+Angaben → nichts (seit 2026-12-23: Spannen zählen mit dem unteren Ende) · W2 „tats.“ vor dem Standjahr = In Betrieb, sonst erwartete IBN;
 „gepl.“ nur ohne „tats.“ · W3 Baubeginn ≤ Standjahr → mindestens Bau · W4 die
 IBN-Plausibilität nimmt dasselbe GVFG-Jahr wie die Prognose.
 

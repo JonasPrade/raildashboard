@@ -11,8 +11,10 @@ from dashboard_backend.models.projects.progress_enums import DatePrecision, Main
 from dashboard_backend.services.progress_derivation import SOURCE_TYPE_DEFAULT_TRUST
 from dashboard_backend.services.progress_forecast import ExpectedDate, concrete_milestone_dates
 from dashboard_backend.services.progress_materialization import (
+    GVFG_LOWER_BOUND_CONFIDENCE,
     gvfg_entry_to_specs,
     gvfg_ibn_year,
+    gvfg_lph_is_lower_bound,
     gvfg_lph_main_phase,
 )
 
@@ -30,8 +32,11 @@ STAND = date(2025, 7, 18)
         ("3", MainPhase.GENEHMIGUNGSPLANUNG),
         ("1 - 2", MainPhase.VORPLANUNG),
         ("2", MainPhase.VORPLANUNG),
-        ("1 - 9", None),
-        ("4 - 8", None),
+        ("1 - 4", MainPhase.VORPLANUNG),
+        ("1 - 9", MainPhase.VORPLANUNG),
+        ("2 - 8", MainPhase.VORPLANUNG),
+        ("4 - 8", MainPhase.GENEHMIGUNGSPLANUNG),
+        ("0 - 4", None),
         ("4, 9", None),
         ("1 - 3 / 5 - 9", None),
         (None, None),
@@ -40,6 +45,14 @@ STAND = date(2025, 7, 18)
 )
 def test_lph_table(lph, expected):
     assert gvfg_lph_main_phase(lph) is expected
+
+
+@pytest.mark.parametrize(
+    ("lph", "expected"),
+    [("1 - 4", True), ("4 - 5", True), ("1 - 2", False), ("5 - 9", False), ("3", False), ("offen", False), (None, False)],
+)
+def test_lph_lower_bound(lph, expected):
+    assert gvfg_lph_is_lower_bound(lph) is expected
 
 
 def _specs(**overrides):
@@ -162,3 +175,16 @@ def test_gvfg_date_in_the_forecast():
 def test_expected_commissioning_is_the_timetable_change():
     (expected,) = _expected(_specs(commissioning_planned=2028))
     assert (expected.observed_date, expected.date_precision) == (date(2028, 12, 31), DatePrecision.MONTH)
+
+
+def test_span_across_phases_is_a_weak_lower_bound():
+    [main] = _main(_specs(lph="1 - 4"))
+    assert main.asserted_state == MainPhase.VORPLANUNG.value
+    assert main.confidence == GVFG_LOWER_BOUND_CONFIDENCE
+    assert main.note == "GVFG 2025–2029: mindestens, Lph 1 - 4"
+
+
+def test_baubeginn_outweighs_span():
+    [main] = _main(_specs(lph="1 - 4", construction_start=2024))
+    assert main.asserted_state == MainPhase.BAU.value
+    assert main.confidence is None

@@ -699,32 +699,48 @@ def infraplan_parl_relevant(parl_state: str | None) -> bool | None:
     return parl_state != "NICHT_VEREINBART"
 
 
+# A Lph span across phase bounds only proves its lower end. Above the credibility
+# threshold, below every other report, and an explicit value does not age.
+GVFG_LOWER_BOUND_CONFIDENCE = 0.3
+
 _GVFG_LPH = re.compile(r"^\s*(\d)\s*(?:-\s*(\d))?\s*$")
 
 
 def gvfg_lph_main_phase(lph: str | None) -> MainPhase | None:
     """Lower bound of the main phase from the printed Lph of a GVFG Vorhaben.
 
-    Same reading as the GVFG rows of the Infraplan (:func:`infraplan_main_phase`):
-    from 5 → BAU, within 3–4 → GENEHMIGUNGSPLANUNG, within 1–2 → VORPLANUNG;
-    a lone ``9`` (Objektbetreuung) → IN_BETRIEB. Spans across those bounds
-    (``1 - 9``, ``4 - 8``) and lists (``4, 9``, ``1 - 3 / 5 - 9``) say nothing.
+    From 5 → BAU, 3–4 → GENEHMIGUNGSPLANUNG, 1–2 → VORPLANUNG; a lone ``9``
+    (Objektbetreuung) → IN_BETRIEB. A span across those bounds (``1 - 4``,
+    ``4 - 8``) counts with its lower end, as "at least" that phase (see
+    :func:`gvfg_lph_is_lower_bound`). Lists (``4, 9``, ``1 - 3 / 5 - 9``) say
+    nothing.
     """
 
     match = _GVFG_LPH.match(lph or "")
     if match is None:
         return None
     lph_from = int(match.group(1))
-    upper = int(match.group(2)) if match.group(2) else lph_from
     if lph_from == 9:
         return MainPhase.IN_BETRIEB
     if lph_from >= 5:
         return MainPhase.BAU
-    if lph_from >= 3 and upper <= 4:
+    if lph_from >= 3:
         return MainPhase.GENEHMIGUNGSPLANUNG
-    if lph_from >= 1 and upper <= 2:
+    if lph_from >= 1:
         return MainPhase.VORPLANUNG
     return None
+
+
+def gvfg_lph_is_lower_bound(lph: str | None) -> bool:
+    """Whether the Lph is a span that crosses a phase bound (``1 - 4``), so its
+    phase is only the least the Vorhaben has reached."""
+
+    match = _GVFG_LPH.match(lph or "")
+    if match is None or match.group(2) is None:
+        return False
+    # A span up to 9 ("5 - 9") is still Bau: Objektbetreuung only counts alone.
+    upper = str(min(int(match.group(2)), 8))
+    return gvfg_lph_main_phase(match.group(1)) is not gvfg_lph_main_phase(upper)
 
 
 def gvfg_ibn_year(commissioning_planned: int | None, commissioning_actual: int | None) -> int | None:
@@ -751,7 +767,9 @@ def gvfg_entry_to_specs(
     - MAIN: the strongest of "Inbetriebnahme tats." before the Stand year →
       IN_BETRIEB, the Lph (:func:`gvfg_lph_main_phase`) and a Baubeginn up to
       the Stand year → BAU. One observation only: several with the same weight
-      would let the weaker phase win on a tie of dates.
+      would let the weaker phase win on a tie of dates. A phase that rests only
+      on a span across phase bounds gets the low
+      ``GVFG_LOWER_BOUND_CONFIDENCE``, so it never sets a project back.
     - Expected IN_BETRIEB at 31 Dec of :func:`gvfg_ibn_year` when that year is
       not before the Stand year (earlier years are Restarbeiten).
     """
@@ -770,13 +788,18 @@ def gvfg_entry_to_specs(
     specs: list[DerivedSpec] = []
     phase = max((p for p, _ in reasons), key=lambda p: p.order, default=None)
     if phase is not None:
+        # Only the span says this much: a clear Lph, a Baubeginn or an
+        # Inbetriebnahme of the same phase keeps the source-type default.
+        span_only = gvfg_lph_is_lower_bound(lph) and [p for p, _ in reasons].count(phase) == 1 and phase is lph_phase
+        texts = ", ".join(text for _, text in reasons)
         specs.append(
             DerivedSpec(
                 source_type=SourceType.GVFG,
                 track=ObservationTrack.MAIN,
                 asserted_state=phase.value,
                 observed_date=stand,
-                note=f"{label}: " + ", ".join(text for _, text in reasons),
+                note=f"{label}: " + (f"mindestens, {texts}" if span_only else texts),
+                confidence=GVFG_LOWER_BOUND_CONFIDENCE if span_only else None,
                 gvfg_entry_id=gvfg_entry_id,
             )
         )
