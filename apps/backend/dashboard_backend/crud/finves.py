@@ -179,6 +179,11 @@ def set_finve_progress_phase(db: Session, finve_id: int, phase: str | None):
         return None
     finve.progress_phase = phase
     db.commit()
+    # Imported here: the progress module is heavy and builds on the FinVe models.
+    from dashboard_backend.crud._importer_common import recompute_for
+
+    linked = db.query(FinveToProject.project_id).filter(FinveToProject.finve_id == finve_id)
+    recompute_for(db, [project_id for (project_id,) in linked.distinct()])
     db.refresh(finve)
     return finve
 

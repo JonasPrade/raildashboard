@@ -132,10 +132,10 @@ def kept_links(db: Session, project_id: int) -> dict[str, int | list[int]]:
     return kept
 
 
-def _refresh_ancestors(db: Session, project: Project) -> None:
-    """The project left (or rejoined) its parent's aggregation: rebuild the
-    geometry and the planning state of every ancestor."""
-    parent_id = project.superior_project_id
+def refresh_ancestors(db: Session, parent_id: int | None) -> None:
+    """A subproject left (or rejoined) its parent's aggregation — archived,
+    restored or deleted: rebuild the geometry and the planning state of every
+    ancestor."""
     if parent_id is None:
         return
     recompute_geojson_for_parent(db, parent_id)
@@ -199,7 +199,7 @@ def archive_project(
 
     # An archived project is not on the map: it leaves (or rejoins) the overlaps.
     recompute_overlaps_for_project_ids(db, [project.id])
-    _refresh_ancestors(db, project)
+    refresh_ancestors(db, project.superior_project_id)
     db.refresh(project)
     return {"project": project, "kept_links": kept_links(db, project.id)}
 
@@ -239,7 +239,7 @@ def unarchive_project(
 
     # An archived project is not on the map: it leaves (or rejoins) the overlaps.
     recompute_overlaps_for_project_ids(db, [project.id])
-    _refresh_ancestors(db, project)
+    refresh_ancestors(db, project.superior_project_id)
     db.refresh(project)
     return project
 

@@ -1,4 +1,5 @@
 from celery import Celery
+from celery.signals import worker_ready
 from dashboard_backend.core.config import settings
 from dashboard_backend.schedule import TIMEZONE, build_beat_schedule
 
@@ -39,3 +40,13 @@ celery_app.conf.update(
     beat_schedule=build_beat_schedule(settings.routine_jobs_enabled),
     beat_schedule_filename="/tmp/celerybeat-schedule",
 )
+
+
+@worker_ready.connect
+def _recompute_after_start(**_kwargs) -> None:
+    """The worker restarts with every deploy (and rollback): the derivation may
+    have changed, so the stored planning states are rebuilt once. It starts only
+    after the backend is healthy, i.e. after the migrations."""
+    from dashboard_backend.services.auto_recompute import request_recompute
+
+    request_recompute(delay=10)

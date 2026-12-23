@@ -51,7 +51,7 @@ FEATURE_DOC = next(
 EXPECTED_TIMETABLE = {
     "bauportal": (None, 2, 40),
     "parliament": (0, 2, 50),  # Monday
-    "progress_recompute": (6, 3, 10),  # Sunday
+    "progress_recompute": (None, 3, 10),
 }
 
 
@@ -158,7 +158,7 @@ def test_feature_doc_names_the_same_times():
     if not FEATURE_DOC.exists():  # the docker test stage only has apps/backend
         pytest.skip("feature doc not in the build context")
     text = FEATURE_DOC.read_text()
-    assert "Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung sonntags 03:10" in text
+    assert "Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung täglich 03:10" in text
 
 
 def test_celery_reads_the_schedule_in_berlin_time():

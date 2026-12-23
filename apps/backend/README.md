@@ -246,7 +246,7 @@ and queues three routine jobs that the worker executes (`docs/features/feature-r
 |---|---|---|---|
 | DB-Bauportal fetch + recompute of projects whose confirmed entry changed its status | daily 02:40 | `tasks.bauportal.refresh_bauportal` | `routine_job_run` (`job = bauportal`) |
 | Members of parliament (abgeordnetenwatch) | Mondays 02:50 | `tasks.parliament.refresh_parliament_data` | `parliament_import_run` |
-| Recompute the planning state of every project | Sundays 03:10 | `tasks.progress.recompute_all_progress_task` | `routine_job_run` (`job = progress_recompute`) |
+| Recompute the planning state of every project | daily 03:10, after every deploy and after input changes | `tasks.progress.recompute_all_progress_task` | `routine_job_run` (`job = progress_recompute`) |
 
 - **Timetable:** `dashboard_backend/schedule.py` — the only source for the Beat schedule,
   its test and the `/admin/system` block. Beat queues small wrapper tasks

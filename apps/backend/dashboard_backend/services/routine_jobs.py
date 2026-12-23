@@ -1,6 +1,6 @@
 """Start, guard and report the scheduled routine jobs (feature-routine-abrufe.md).
 
-Three jobs — DB-Bauportal, members of parliament, weekly recompute of the
+Three jobs — DB-Bauportal, members of parliament, recompute of the
 planning state — can each be started two ways: by a button in the admin area
 (``launch``) or by the ``scheduler`` service (``start_scheduled``, called by
 the wrapper tasks in ``tasks/routine.py``). Both take the job's lock first
