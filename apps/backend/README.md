@@ -240,10 +240,11 @@ make docker-worker-logs
 
 A second service on the backend image, `scheduler`, runs Celery Beat
 (`command: celery -A dashboard_backend.celery_app beat --loglevel=info`, `SKIP_MIGRATIONS=1`)
-and queues three routine jobs that the worker executes (`docs/features/feature-routine-abrufe.md`):
+and queues the routine jobs that the worker executes (`docs/features/feature-routine-abrufe.md`):
 
 | Job | Europe/Berlin | Task | Run record |
 |---|---|---|---|
+| EBA approval procedures from beteiligung.bund.de, change log | daily 02:10 | `tasks.eba.refresh_eba` | `routine_job_run` (`job = eba`) |
 | DB-Bauportal fetch + recompute of projects whose confirmed entry changed its status | daily 02:40 | `tasks.bauportal.refresh_bauportal` | `routine_job_run` (`job = bauportal`) |
 | Members of parliament (abgeordnetenwatch) | Mondays 02:50 | `tasks.parliament.refresh_parliament_data` | `parliament_import_run` |
 | Recompute the planning state of every project | daily 03:10, after every deploy and after input changes | `tasks.progress.recompute_all_progress_task` | `routine_job_run` (`job = progress_recompute`) |
@@ -253,7 +254,7 @@ and queues three routine jobs that the worker executes (`docs/features/feature-r
   (`tasks/routine.py`) that check `ROUTINE_JOBS_ENABLED` and the job lock first.
 - **Lock:** `services/job_lock.py`, Redis `SET NX EX` under `routine-lock:<job>` (TTL = task
   time limit). The buttons (`POST /import/bauportal/fetch`, `/parliament/import`,
-  `/admin/progress-recompute`) answer `409` „Läuft bereits seit …“ while it is held; a
+  `/admin/progress-recompute`, `/eba/fetch`) answer `409` „Läuft bereits seit …“ while it is held; a
   scheduled run that finds it is recorded as `skipped` in `routine_job_run`.
 - **Retries:** network errors (httpx transport errors, 5xx, `TransientFetchError`) up to three
   times after 1, 4 and 16 minutes; data errors fail at once. The recompute is not retried.

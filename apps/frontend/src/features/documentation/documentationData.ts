@@ -222,6 +222,18 @@ export const featureHighlights: FeatureHighlight[] = [
         ]
     },
     {
+        title: "EBA-Verfahren (Planfeststellung)",
+        description:
+            "Die Planfeststellungsverfahren des Eisenbahn-Bundesamts werden jede Nacht von beteiligung.bund.de gelesen; " +
+            "das Dashboard hält fest, was sich geändert hat.",
+        details: [
+            "Admin → EBA-Verfahren (Recht progress.edit): laufende Öffentlichkeitsbeteiligungen nach Einwendungsfrist, darunter die letzten Änderungen (neues Verfahren, Status, Frist, Entscheidung, Dokument neu oder nicht mehr abrufbar)",
+            "„Jetzt abrufen“ holt den nächtlichen Lauf vor; er kann bis zu einer halben Stunde dauern. Der erste Lauf legt nur den Bestand an",
+            "Noch nicht mit Projekten verknüpft und ohne Wirkung auf den Planungsstand",
+            "Konzept: docs/features/feature-eba-verfahren.md"
+        ]
+    },
+    {
         title: "Infraplan-Import",
         description:
             "Unter Einstellungen → Infraplan-Import lesen Nutzer mit dem Recht infraplan.import den Infraplan des Bundes " +
@@ -511,7 +523,7 @@ export const featureHighlights: FeatureHighlight[] = [
             "Route /admin/system (Recht settings.manage): Broker-Erreichbarkeit, alle laufenden Worker mit ihren aktuellen Aufträgen, Länge der Warteschlange, Schaltfläche „Erneut prüfen“",
             "Routing-Dienst (GraphHopper): Erreichbarkeit, Antwortzeit und bei Störung der nächste Schritt",
             "Administrations-Übersicht: Kachel „Systemstatus“ mit rotem Hinweis, sobald kein Worker online ist oder ein zeitgesteuerter Abruf Aufmerksamkeit braucht",
-            "Block „Zeitgesteuerte Abrufe“: Der Dienst scheduler holt das DB-Bauportal täglich um 02:40 Uhr, den Abgeordnetenstand montags um 02:50 Uhr und berechnet den Planungsstand sonntags um 03:10 Uhr neu. Je Job: Zeitplan, nächster Termin, letzter Lauf (Zeit, Auslöser „Zeitplan“ oder Nutzer, Dauer), Status und Fehlermeldung, dazu der Link zur Fachseite mit dem Knopf",
+            "Block „Zeitgesteuerte Abrufe“: Der Dienst scheduler liest die EBA-Verfahren täglich um 02:10 Uhr, holt das DB-Bauportal täglich um 02:40 Uhr, den Abgeordnetenstand montags um 02:50 Uhr und berechnet den Planungsstand täglich um 03:10 Uhr neu. Je Job: Zeitplan, nächster Termin, letzter Lauf (Zeit, Auslöser „Zeitplan“ oder Nutzer, Dauer), Status und Fehlermeldung, dazu der Link zur Fachseite mit dem Knopf",
             "Roter Hinweis, wenn der letzte Lauf eines Jobs fehlschlug, er länger als das doppelte Intervall nicht erfolgreich lief oder der Zeitplan abgeschaltet ist (ROUTINE_JOBS_ENABLED=false)",
             "Läuft ein Job gerade, lehnt sein Knopf mit „Läuft bereits seit …“ ab; ein Zeitplan-Lauf, der auf einen laufenden Job trifft, wird übersprungen und protokolliert. Netzfehler werden bis zu dreimal wiederholt",
             "Import-Seiten: Bleibt ein Auftrag ~15 s ohne Start, erscheint unter dem Fortschrittsbalken der Grund samt Link auf den Systemstatus",

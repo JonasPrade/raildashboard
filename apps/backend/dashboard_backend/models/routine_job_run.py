@@ -23,6 +23,7 @@ from dashboard_backend.models.base import Base
 JOB_BAUPORTAL = "bauportal"
 JOB_PARLIAMENT = "parliament"
 JOB_PROGRESS_RECOMPUTE = "progress_recompute"
+JOB_EBA = "eba"
 
 RUN_STATUS_RUNNING = "running"
 RUN_STATUS_SUCCESS = "success"

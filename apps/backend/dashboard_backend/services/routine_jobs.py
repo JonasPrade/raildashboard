@@ -25,6 +25,7 @@ from dashboard_backend.core.config import settings
 from dashboard_backend.models.parliament import IMPORT_KIND_POLITICIANS, ParliamentImportRun
 from dashboard_backend.models.routine_job_run import (
     JOB_BAUPORTAL,
+    JOB_EBA,
     JOB_PARLIAMENT,
     JOB_PROGRESS_RECOMPUTE,
     RUN_STATUS_ERROR,
@@ -69,7 +70,7 @@ def retry_or_fail(task, exc: BaseException, *, job: str, lock_token: str | None,
     if will_retry(task, exc):
         countdown = retry_countdown(task.request.retries)
         # Keep the job locked through the wait and the next attempt.
-        job_lock.extend(job, lock_token, countdown + job_lock.DEFAULT_TTL_SECONDS)
+        job_lock.extend(job, lock_token, countdown + job_lock.ttl_for(job))
         logger.warning(
             "Routine job %s failed (%s), retry %d/%d in %d s",
             job, exc, task.request.retries + 1, MAX_RETRIES, countdown,
@@ -91,6 +92,10 @@ def retry_note(task, exc: BaseException) -> str:
 
 def _task_for(job: str):
     # Imported here: the task modules import the database and celery_app.
+    if job == JOB_EBA:
+        from dashboard_backend.tasks.eba import refresh_eba
+
+        return refresh_eba
     if job == JOB_BAUPORTAL:
         from dashboard_backend.tasks.bauportal import refresh_bauportal
 

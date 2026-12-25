@@ -39,6 +39,7 @@ const VibImportPage = lazyWithRetry(() => import("./features/vib-import/VibImpor
 const VibReviewPage = lazyWithRetry(() => import("./features/vib-import/VibReviewPage"));
 const VibStructurePreviewPage = lazyWithRetry(() => import("./features/vib-import/VibStructurePreviewPage"));
 const BauportalImportPage = lazyWithRetry(() => import("./features/bauportal-import/BauportalImportPage"));
+const EbaProceduresPage = lazyWithRetry(() => import("./features/eba/EbaProceduresPage"));
 const MediaImportPage = lazyWithRetry(() => import("./features/media-import/MediaImportPage"));
 const FuldaImportPage = lazyWithRetry(() => import("./features/fulda-import/FuldaImportPage"));
 const FuldaYearDetailPage = lazyWithRetry(() => import("./features/fulda-import/FuldaYearDetailPage"));
@@ -216,6 +217,10 @@ export const router = createBrowserRouter([
             {
                 path: "admin/bauportal-import",
                 element: <BauportalImportPage />,
+            },
+            {
+                path: "admin/eba-verfahren",
+                element: <EbaProceduresPage />,
             },
             {
                 path: "admin/media-import",

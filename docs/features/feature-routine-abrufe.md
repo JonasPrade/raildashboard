@@ -34,6 +34,8 @@ plant ihren Zeitplan.
 
 - Weitere Quellen. Haushalt, VIB, GVFG, Infraplan, Zustandsbericht, Fulda und Medien sind
   Dokumente mit Mensch im Loop, keine Routine.
+  *Ergänzt 2026-12-25 (Auftrag von Jonas):* Die Planfeststellungsverfahren des EBA kommen als
+  weiterer Routinejob dazu, geplant in `feature-eba-verfahren.md`.
 - Überlappungen neu berechnen (`recompute_all_overlaps_task`) und die Wahlkreis-
   Verschneidung (`rebuild_constituency_links`). Beide hängen an Ereignissen (Geometrie
   gespeichert, neue Wahl) und werden dort schon angestoßen, nicht an der Zeit.
@@ -54,7 +56,7 @@ Stapel EKS-2026-007), jeweils nach Empfehlung. W5 am 2026-11-01 (offener Punkt g
 | W3 | Bauportal als Celery-Job? | **Ja**, mit Laufnachweis in `routine_job_run` (siehe W5). `feature-worker-status.md` ist korrigiert. | nur die Doku korrigieren |
 | W4 | Planungsstand regelmäßig neu berechnen? | **Ja:** täglich alle Projekte (bis 2026-12-22 wöchentlich; siehe „Automatische Neuberechnung“), zusätzlich nach jedem Bauportal-Lauf die betroffenen. | nur nach dem Bauportal-Lauf; gar nicht |
 | E1 | Mechanismus | **Eigener Compose-Dienst `scheduler`** mit `celery beat`. | Worker `-B`, Host-Cron/systemd-Timer, „beim Lesen veraltet → nachladen“ |
-| E2 | Intervalle (Europe/Berlin) | **Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung täglich 03:10** | alles wöchentlich; Abgeordnete monatlich |
+| E2 | Intervalle (Europe/Berlin) | **EBA-Verfahren täglich 02:10, Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung täglich 03:10** (EBA ergänzt 2026-12-25) | alles wöchentlich; Abgeordnete monatlich |
 | E3 | Sichtbarkeit | **`/admin/system`: Block „Zeitgesteuerte Abrufe“ + Badge** | nur Fachseiten; zusätzlich Benachrichtigung |
 | E4 | Sperre, Wiederholung, Abschalten | **Redis-Lock je Job, bis 3 Wiederholungen bei Netzfehlern, `ROUTINE_JOBS_ENABLED`** | Schalter je Job in der Oberfläche; keine Sperre |
 | E5 | Was bleibt manuell | **Knöpfe bleiben, Bestätigung beim Menschen, kein MCP-Abruf** | Knöpfe entfernen; Abruf über MCP |

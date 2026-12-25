@@ -276,7 +276,7 @@ unset GHCR_PAT
    `exited`; er ist dort nicht eingetragen und darf es auch nicht werden.
 
    **Nicht gegen 04:05 ausrollen**: in diesem Fenster sind alle Container gestoppt.
-   Die zeitgesteuerten Abrufe des `scheduler` (02:40, montags 02:50, 03:10)
+   Die zeitgesteuerten Abrufe des `scheduler` (02:10, 02:40, montags 02:50, 03:10)
    liegen alle davor; ein Termin, der in einen Stopp fiele, wird nicht nachgeholt
    (`docs/features/feature-routine-abrufe.md`).
 

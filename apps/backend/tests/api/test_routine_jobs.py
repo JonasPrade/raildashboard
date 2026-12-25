@@ -49,6 +49,7 @@ FEATURE_DOC = next(
 
 # The table E2 of the feature doc: job → (weekday or None = daily, hour, minute).
 EXPECTED_TIMETABLE = {
+    "eba": (None, 2, 10),
     "bauportal": (None, 2, 40),
     "parliament": (0, 2, 50),  # Monday
     "progress_recompute": (None, 3, 10),
@@ -135,7 +136,7 @@ def routine_enabled(monkeypatch):
 def test_beat_schedule_matches_the_feature_doc():
     assert set(ROUTINE_JOBS_BY_KEY) == set(EXPECTED_TIMETABLE)
     schedule = build_beat_schedule(True)
-    assert len(schedule) == 3
+    assert len(schedule) == len(EXPECTED_TIMETABLE)
     for job in ROUTINE_JOBS:
         weekday, hour, minute = EXPECTED_TIMETABLE[job.key]
         assert (job.weekday, job.hour, job.minute) == (weekday, hour, minute)
@@ -158,7 +159,7 @@ def test_feature_doc_names_the_same_times():
     if not FEATURE_DOC.exists():  # the docker test stage only has apps/backend
         pytest.skip("feature doc not in the build context")
     text = FEATURE_DOC.read_text()
-    assert "Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung täglich 03:10" in text
+    assert "EBA-Verfahren täglich 02:10, Bauportal täglich 02:40, Abgeordnete montags 02:50, Neuberechnung täglich 03:10" in text
 
 
 def test_celery_reads_the_schedule_in_berlin_time():
@@ -514,12 +515,12 @@ def test_status_requires_settings_manage(client, create_user):
     assert resp.status_code == 403
 
 
-def test_status_lists_the_three_jobs_and_flags_the_switch(client, create_user):
+def test_status_lists_the_jobs_and_flags_the_switch(client, create_user):
     body = _status(client, create_user)
     assert body["enabled"] is False
     assert body["needs_attention"] is True  # „Zeitplan abgeschaltet“
-    assert [j["key"] for j in body["jobs"]] == ["bauportal", "parliament", "progress_recompute"]
-    assert body["jobs"][0]["schedule_label"] == "täglich 02:40 Uhr"
+    assert [j["key"] for j in body["jobs"]] == ["eba", "bauportal", "parliament", "progress_recompute"]
+    assert body["jobs"][0]["schedule_label"] == "täglich 02:10 Uhr"
     assert body["jobs"][0]["next_run_at"] is None
 
 

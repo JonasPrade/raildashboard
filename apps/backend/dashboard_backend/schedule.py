@@ -19,6 +19,7 @@ from celery.schedules import crontab
 
 from dashboard_backend.models.routine_job_run import (
     JOB_BAUPORTAL,
+    JOB_EBA,
     JOB_PARLIAMENT,
     JOB_PROGRESS_RECOMPUTE,
 )
@@ -72,6 +73,16 @@ class RoutineJob:
 
 
 ROUTINE_JOBS: tuple[RoutineJob, ...] = (
+    RoutineJob(
+        key=JOB_EBA,
+        label="EBA-Verfahren (beteiligung.bund.de)",
+        task_name="dashboard_backend.tasks.routine.scheduled_eba",
+        hour=2,
+        minute=10,
+        weekday=None,
+        admin_path="/admin/eba-verfahren",
+        admin_label="Zu den EBA-Verfahren",
+    ),
     RoutineJob(
         key=JOB_BAUPORTAL,
         label="DB-Bauportal",

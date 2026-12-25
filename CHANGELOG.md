@@ -11,6 +11,9 @@ entries from **[Unreleased]** into a dated version section when cutting a versio
 
 ## [Unreleased]
 
+### Added
+- **EBA approval procedures, stage 1: nightly read and change log (`docs/features/feature-eba-verfahren.md`).** New routine job `eba` (daily 02:10) reads all Eisenbahn-Bundesamt procedures from beteiligung.bund.de, the pages of changed procedures and of open participations (30 s apart, at most 50 per night), and logs new procedures, status changes, objection deadlines, decisions and files that appear or vanish. New admin page „EBA-Verfahren“ (`progress.edit`) with the changes, open participations and „Jetzt abrufen“; API `/api/v1/eba/…`. Procedures are not linked to projects yet and do not change any planning state. Expand-only migration `20261225001`, no new setting, no `compose.yaml` change. The first run only records the current state.
+
 ### Fixed
 - **No „Planfeststellung läuft“ without a PFB date, and no sections of shared VIB entries on every project.** A PFA row whose PFB cell names no date („offen“) produced a running PF procedure (Fernbahntunnel Frankfurt showed „PF läuft“); it now yields no PF observation, only an expected PFB („vsl. 2026“) counts as running. Unassigned rows of a VIB entry linked to several projects (VIB 2021–2023 „Ausbau von Knoten“) were rendered on all of them, so Knoten Frankfurt carried Hamburg and Mannheim decisions; they now reach no project until assigned. No migration. After the deploy run `docker compose exec backend python scripts/recompute_progress.py` once.
 
