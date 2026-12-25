@@ -2,7 +2,8 @@
 
 **Status:** geplant. Von Jonas am 2026-12-25 beauftragt: Verknüpfung der Verfahren mit Projekten,
 nächtliches Verfolgen der Änderungen und Prüfung, ob die Unterlagen gesichert werden sollen.
-Dieses Dokument ist die Planung, es gibt noch keinen Code. Der Umfang des Archivs (A1) ist offen.
+Dieses Dokument ist die Planung, es gibt noch keinen Code. Den Umfang des Archivs (A1) hat Jonas
+am selben Tag entschieden.
 
 ## Ziel
 
@@ -131,7 +132,7 @@ Nur bestätigte Zuordnungen, nur die PF-Spur, Quelle `EBA`:
   über MCP, wie bei den anderen Routinejobs.
 - Schreiben mit dem Recht `progress.edit`.
 
-## Archiv der Unterlagen (Vorschlag)
+## Archiv der Unterlagen
 
 ### Befund: Unterlagen verschwinden
 
@@ -157,11 +158,14 @@ Nur bestätigte Zuordnungen, nur die PF-Spur, Quelle `EBA`:
 Bekanntmachung und Beschluss von 100 Verfahren brauchen damit höchstens etwa 200 MB. Planunterlagen
 aller zugeordneten Verfahren könnten dagegen einen zweistelligen GB-Bereich oder mehr erreichen.
 
-### A1: Umfang (offen, Entscheidung von Jonas)
+### A1: Umfang (entschieden von Jonas am 2026-12-25: Option a)
+
+Bekanntmachung und Beschluss werden für jedes bestätigt zugeordnete Verfahren automatisch gesichert,
+Planunterlagen nur für Projekte, für die ein Mensch das auswählt.
 
 | Option | Folge |
 |---|---|
-| **a) Kleine Dokumente immer, Planunterlagen je Projekt auf Knopfdruck (Empfehlung)** | Beschlüsse sind sicher, der Speicher bleibt beherrschbar. Wer den Knopf vergisst, verliert die Unterlagen; ein Hinweis 14 Tage vor Fristende mildert das. |
+| **a) Kleine Dokumente immer, Planunterlagen je Projekt auf Knopfdruck (gewählt)** | Beschlüsse sind sicher, der Speicher bleibt beherrschbar. Wer den Knopf vergisst, verliert die Unterlagen; ein Hinweis 14 Tage vor Fristende mildert das. |
 | b) Alles für zugeordnete Projekte | Nichts geht verloren, aber großer und schwer planbarer Speicher, auch im Backup. |
 | c) Nur Bekanntmachung und Beschluss | Kaum Aufwand, Planunterlagen sind nach der Auslegung weg. |
 | d) Kein Archiv | Nur Links, die ins Leere laufen können. |
@@ -204,7 +208,6 @@ Titel der offenen Issues.
 
 | # | Punkt | Empfehlung |
 |---|---|---|
-| A1 | Umfang des Archivs | Option a |
 | O1 | Soll ein laufendes Verfahren auch die Hauptphase auf Genehmigungsplanung heben? | Zunächst nein, erst Datenqualität der PF-Spur ansehen. |
 | H1 | Freier Speicher auf dem Server und Größe des Borg-Ziels (`df -h`) | vor der Archiv-Stufe, durch Jonas |
 | H2 | Nutzungshinweise des Portals und Urheberrecht der internen Kopie | vor der Archiv-Stufe, durch Jonas |
@@ -214,7 +217,7 @@ Titel der offenen Issues.
 1. **Abruf und Änderungsprotokoll:** Tabellen, Parser mit gespeicherten Testseiten, Nachtjob, Admin-Liste.
 2. **Zuordnung:** Prüfstapel, MCP-Tools, Skill, Anzeige auf der Projektseite.
 3. **Planungsstand:** Quelle `EBA` auf der PF-Spur.
-4. **Archiv** nach A1, H1 und H2.
+4. **Archiv** im Umfang von A1, nach Klärung von H1 und H2.
 
 Stufe 1 bis 3 hängen nicht am Archiv.
 
@@ -227,5 +230,6 @@ Stufe 1 bis 3 hängen nicht am Archiv.
 - [ ] Unbestätigte Zuordnungen, Ablehnung, Planverzicht und Planänderung ändern den Planungsstand nicht.
 - [ ] Ein „laufendes“ Verfahren mit Beschlussdokument zählt als entschieden.
 - [ ] `pf_text`, `pf_date`, `pf_links` und Overrides bleiben unverändert.
+- [ ] Bekanntmachung und Beschluss bestätigter Verfahren liegen nach dem nächsten Lauf im Archiv, Planunterlagen nur nach Auswahl.
 - [ ] Archivierte Dateien sind ohne Anmeldung nicht abrufbar.
 - [ ] Zeitplan-Tabellen in `feature-routine-abrufe.md` und `docs/production_setup.md` sind nachgezogen.
