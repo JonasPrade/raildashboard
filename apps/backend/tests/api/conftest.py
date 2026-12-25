@@ -28,7 +28,7 @@ from dashboard_backend.models.associations.project_to_project_group import (
     ProjectToProjectGroup,
 )
 from dashboard_backend.models.associations.finve_to_project import FinveToProject
-from dashboard_backend.models.eba import EbaDocument, EbaProcedure, EbaProcedureEvent
+from dashboard_backend.models.eba import EbaDocument, EbaProcedure, EbaProcedureEvent, EbaProcedureProject
 from dashboard_backend.models.geometry_proposal import GeometryProposal
 from dashboard_backend.models.guides import GuideSectionOverride
 from dashboard_backend.models.haushalt.budget_titel_entry import BudgetTitelEntry
@@ -212,6 +212,7 @@ TABLES = [
     GeometryProposal.__table__,  # must follow project + users + api_keys; MCP App Geometrie-Prüfung
     EbaProcedure.__table__,  # EBA approval procedures (must precede documents and events)
     EbaDocument.__table__,
+    EbaProcedureProject.__table__,
     EbaProcedureEvent.__table__,
 ]
 

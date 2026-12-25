@@ -14,6 +14,7 @@ import { apiErrorDetail } from "../../shared/api/client";
 import { ResponsiveTable } from "../../shared/ui/ResponsiveTable";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { TaskProgressIndicator, useImportTask } from "../import-review/shared";
+import EbaAssignmentSection from "./EbaAssignmentSection";
 import { eventText, germanDate } from "./eventText";
 
 function ProcedureLink({ procedure }: { procedure: EbaProcedure }) {
@@ -90,6 +91,8 @@ export default function EbaProceduresPage() {
                 {task.taskId !== null && (
                     <TaskProgressIndicator progress={task.progress} warning={task.warning} label="Abruf läuft …" />
                 )}
+
+                <EbaAssignmentSection />
 
                 <Stack gap="xs">
                     <Title order={3}>Öffentlichkeitsbeteiligung möglich</Title>

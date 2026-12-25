@@ -229,7 +229,8 @@ export const featureHighlights: FeatureHighlight[] = [
         details: [
             "Admin → EBA-Verfahren (Recht progress.edit): laufende Öffentlichkeitsbeteiligungen nach Einwendungsfrist, darunter die letzten Änderungen (neues Verfahren, Status, Frist, Entscheidung, Dokument neu oder nicht mehr abrufbar)",
             "„Jetzt abrufen“ holt den nächtlichen Lauf vor; er kann bis zu einer halben Stunde dauern. Der erste Lauf legt nur den Bestand an",
-            "Noch nicht mit Projekten verknüpft und ohne Wirkung auf den Planungsstand",
+            "Zuordnung zu Projekten: Claude schlägt vor (Skill eba-zuordnung), ein Mensch bestätigt; eine von Hand gewählte Zuordnung gilt sofort",
+            "Bestätigte Verfahren erscheinen auf der Projektseite (Karte „Planfeststellung (EBA)“), bei Oberprojekten auch die der Teilprojekte. Ohne Wirkung auf den Planungsstand",
             "Konzept: docs/features/feature-eba-verfahren.md"
         ]
     },

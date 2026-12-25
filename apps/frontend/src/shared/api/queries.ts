@@ -117,6 +117,11 @@ export const queryKeys = {
     conditionImportClasses: ["condition-import", "classes"],
     projectBauportal: (projectId: number) => ["project-bauportal", projectId] as const,
     ebaChanges: ["eba", "changes"],
+    ebaProcedures: ["eba", "procedures"],
+    ebaProceduresFor: (view: string, search: string, offset: number) =>
+        ["eba", "procedures", view, search, offset] as const,
+    projectEbaAll: ["project-eba"],
+    projectEba: (projectId: number) => ["project-eba", projectId] as const,
     ebaParticipations: ["eba", "participations"],
     bauportalEntries: ["bauportal-entries"],
     bauportalEntriesFor: (onlyUnconfirmed: boolean) => ["bauportal-entries", onlyUnconfirmed] as const,
@@ -1577,6 +1582,57 @@ export function useEbaParticipations() {
 export function useFetchEba() {
     return useMutation({
         mutationFn: () => api<TaskLaunchResponse>("/api/v1/eba/fetch", { method: "POST" }),
+    });
+}
+
+export type EbaAssignable = components["schemas"]["EbaAssignableSchema"];
+export type EbaProcedureList = components["schemas"]["EbaProcedureListSchema"];
+export type ProjectEbaProcedure = components["schemas"]["ProjectEbaProcedureSchema"];
+export type EbaView = "all" | "suggested" | "open" | "assigned" | "no_project";
+
+export function useEbaProcedures(view: EbaView, search: string, offset: number, limit: number) {
+    return useQuery({
+        queryKey: queryKeys.ebaProceduresFor(view, search, offset),
+        queryFn: () =>
+            api<EbaProcedureList>(
+                `/api/v1/eba/procedures?${new URLSearchParams({ view, search, offset: String(offset), limit: String(limit) })}`,
+            ),
+    });
+}
+
+export type EbaAssignmentChange =
+    | { vorhaben_id: string; project_id: number; remove?: false; confirmed?: boolean; is_partial?: boolean }
+    | { vorhaben_id: string; project_id: number; remove: true }
+    | { vorhaben_id: string; no_project: boolean };
+
+/** One step of the assignment queue: assign, confirm, remove or „kein Projekt". */
+export function useEbaAssignment() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (change: EbaAssignmentChange) => {
+            const base = `/api/v1/eba/procedures/${change.vorhaben_id}`;
+            if ("no_project" in change) {
+                return api<EbaAssignable>(base, { method: "PATCH", json: { no_project: change.no_project } });
+            }
+            const url = `${base}/projects/${change.project_id}`;
+            if (change.remove) return api<EbaAssignable>(url, { method: "DELETE" });
+            return api<EbaAssignable>(url, {
+                method: "PUT",
+                json: { confirmed: change.confirmed, is_partial: change.is_partial },
+            });
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.ebaProcedures });
+            queryClient.invalidateQueries({ queryKey: queryKeys.projectEbaAll });
+        },
+    });
+}
+
+/** Confirmed procedures of a project and its sub-projects (public read). */
+export function useProjectEba(projectId: number) {
+    return useQuery({
+        queryKey: queryKeys.projectEba(projectId),
+        queryFn: () => api<ProjectEbaProcedure[]>(`/api/v1/projects/${projectId}/eba`),
     });
 }
 

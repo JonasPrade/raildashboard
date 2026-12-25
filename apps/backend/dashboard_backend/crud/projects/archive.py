@@ -29,6 +29,7 @@ from dashboard_backend.models.associations.fulda_announcement_to_project import 
 )
 from dashboard_backend.models.gvfg import GvfgEntry, GvfgProgram, gvfg_entry_project
 from dashboard_backend.models.infraplan import InfraplanEntryProject
+from dashboard_backend.models.eba import EbaProcedureProject
 from dashboard_backend.models.projects.bauportal_status import BauportalStatus
 from dashboard_backend.models.projects.finve import Finve
 from dashboard_backend.models.projects.media_report import MediaReport
@@ -116,6 +117,7 @@ def kept_links(db: Session, project_id: int) -> dict[str, int | list[int]]:
         "infraplan_entries": count(InfraplanEntryProject.project_id),
         "fulda_announcements": count(fulda_announcement_to_project.c.project_id),
         "bauportal": count(BauportalStatus.project_id),
+        "eba_procedures": count(EbaProcedureProject.project_id),
         "media_reports": count(MediaReport.project_id),
     }
     kept: dict[str, int | list[int]] = {key: value for key, value in counts.items() if value}

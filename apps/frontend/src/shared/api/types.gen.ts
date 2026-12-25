@@ -515,6 +515,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/eba": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Project Eba
+         * @description Confirmed EBA procedures of a project and its sub-projects (public).
+         */
+        get: operations["read_project_eba_api_v1_projects__project_id__eba_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/progress/observations": {
         parameters: {
             query?: never;
@@ -3668,6 +3688,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/eba/procedures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Eba Procedures
+         * @description Procedures with their assignments, newest first.
+         */
+        get: operations["list_eba_procedures_api_v1_eba_procedures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eba/procedures/{vorhaben_id}/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Eba Link
+         * @description Assign a project, confirm the assignment or mark it as partial.
+         */
+        put: operations["put_eba_link_api_v1_eba_procedures__vorhaben_id__projects__project_id__put"];
+        post?: never;
+        /** Delete Eba Link */
+        delete: operations["delete_eba_link_api_v1_eba_procedures__vorhaben_id__projects__project_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eba/procedures/{vorhaben_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Eba Procedure
+         * @description Mark „kein Projekt" (drops the assignments) or take it back.
+         */
+        patch: operations["patch_eba_procedure_api_v1_eba_procedures__vorhaben_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4873,6 +4954,39 @@ export interface components {
             /** Source */
             source?: string | null;
         };
+        /** EbaAssignableSchema */
+        EbaAssignableSchema: {
+            /** Id */
+            id: number;
+            /** Vorhaben Id */
+            vorhaben_id: string;
+            /** Title */
+            title: string;
+            /** Place */
+            place: string | null;
+            /** Url */
+            url: string;
+            /** Status Raw */
+            status_raw: string;
+            /** Published Date */
+            published_date: string | null;
+            /** Portal Updated Date */
+            portal_updated_date: string | null;
+            /** Objection Deadline */
+            objection_deadline: string | null;
+            /** Outcome */
+            outcome: string | null;
+            /** Is Plan Change */
+            is_plan_change: boolean;
+            /** Description */
+            description: string | null;
+            /** Line */
+            line: string | null;
+            /** No Project */
+            no_project: boolean;
+            /** Projects */
+            projects: components["schemas"]["EbaLinkSchema"][];
+        };
         /** EbaEventSchema */
         EbaEventSchema: {
             /** Id */
@@ -4889,6 +5003,38 @@ export interface components {
              */
             detected_at: string;
             procedure: components["schemas"]["EbaProcedureSchema"];
+        };
+        /** EbaLinkInput */
+        EbaLinkInput: {
+            /** Confirmed */
+            confirmed?: boolean | null;
+            /** Is Partial */
+            is_partial?: boolean | null;
+        };
+        /** EbaLinkSchema */
+        EbaLinkSchema: {
+            /** Project Id */
+            project_id: number;
+            /** Project Name */
+            project_name: string | null;
+            /** Suggested By */
+            suggested_by: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Is Partial */
+            is_partial: boolean;
+        };
+        /** EbaProcedureInput */
+        EbaProcedureInput: {
+            /** No Project */
+            no_project: boolean;
+        };
+        /** EbaProcedureListSchema */
+        EbaProcedureListSchema: {
+            /** Total */
+            total: number;
+            /** Procedures */
+            procedures: components["schemas"]["EbaAssignableSchema"][];
         };
         /** EbaProcedureSchema */
         EbaProcedureSchema: {
@@ -7331,6 +7477,29 @@ export interface components {
             tilting?: boolean | null;
             /** Project Group Ids */
             project_group_ids?: number[] | null;
+        };
+        /** ProjectEbaProcedureSchema */
+        ProjectEbaProcedureSchema: {
+            /** Vorhaben Id */
+            vorhaben_id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Status Raw */
+            status_raw: string;
+            /** Outcome */
+            outcome: string | null;
+            /** Objection Deadline */
+            objection_deadline: string | null;
+            /** Published Date */
+            published_date: string | null;
+            /** Is Plan Change */
+            is_plan_change: boolean;
+            /** Is Partial */
+            is_partial: boolean;
+            /** Subprojects */
+            subprojects: string[];
         };
         /** ProjectGroupCreate */
         ProjectGroupCreate: {
@@ -10884,6 +11053,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectBauportalEntrySchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_project_eba_api_v1_projects__project_id__eba_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEbaProcedureSchema"][];
                 };
             };
             /** @description Validation Error */
@@ -16923,6 +17123,151 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EbaProcedureSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_eba_procedures_api_v1_eba_procedures_get: {
+        parameters: {
+            query?: {
+                view?: "all" | "suggested" | "open" | "assigned" | "no_project";
+                search?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EbaProcedureListSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_eba_link_api_v1_eba_procedures__vorhaben_id__projects__project_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vorhaben_id: string;
+                project_id: number;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EbaLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EbaAssignableSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_eba_link_api_v1_eba_procedures__vorhaben_id__projects__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vorhaben_id: string;
+                project_id: number;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EbaAssignableSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_eba_procedure_api_v1_eba_procedures__vorhaben_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vorhaben_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EbaProcedureInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EbaAssignableSchema"];
                 };
             };
             /** @description Validation Error */
