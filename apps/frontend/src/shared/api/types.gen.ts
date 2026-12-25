@@ -2664,9 +2664,9 @@ export interface paths {
         put?: never;
         /**
          * Start Progress Recompute
-         * @description Recompute the planning state of every project (Celery) — needed after a
-         *     deploy that changes the derivation; the lazy resync only covers projects
-         *     that are read. The same job runs every Sunday from the scheduler; ``409``
+         * @description Recompute the planning state of every project (Celery) by hand. The same
+         *     job runs daily from the scheduler, after every deploy and after input
+         *     changes (``services/auto_recompute.py``); ``409``
          *     while a run is going (feature-routine-abrufe.md).
          */
         post: operations["start_progress_recompute_api_v1_admin_progress_recompute_post"];
@@ -3600,6 +3600,66 @@ export interface paths {
          *     wins per reference year).
          */
         get: operations["public_series_api_v1_condition_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eba/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch Eba
+         * @description Queue a read of beteiligung.bund.de (Celery); takes up to half an hour.
+         */
+        post: operations["fetch_eba_api_v1_eba_fetch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eba/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Eba Changes
+         * @description Latest changes first.
+         */
+        get: operations["list_eba_changes_api_v1_eba_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eba/participations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Eba Participations
+         * @description Procedures that accept objections now, the earliest deadline first.
+         */
+        get: operations["list_eba_participations_api_v1_eba_participations_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4812,6 +4872,48 @@ export interface components {
             date?: null;
             /** Source */
             source?: string | null;
+        };
+        /** EbaEventSchema */
+        EbaEventSchema: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Old Value */
+            old_value: string | null;
+            /** New Value */
+            new_value: string | null;
+            /**
+             * Detected At
+             * Format: date-time
+             */
+            detected_at: string;
+            procedure: components["schemas"]["EbaProcedureSchema"];
+        };
+        /** EbaProcedureSchema */
+        EbaProcedureSchema: {
+            /** Id */
+            id: number;
+            /** Vorhaben Id */
+            vorhaben_id: string;
+            /** Title */
+            title: string;
+            /** Place */
+            place: string | null;
+            /** Url */
+            url: string;
+            /** Status Raw */
+            status_raw: string;
+            /** Published Date */
+            published_date: string | null;
+            /** Portal Updated Date */
+            portal_updated_date: string | null;
+            /** Objection Deadline */
+            objection_deadline: string | null;
+            /** Outcome */
+            outcome: string | null;
+            /** Is Plan Change */
+            is_plan_change: boolean;
         };
         /** FinveListItemSchema */
         FinveListItemSchema: {
@@ -16726,6 +16828,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConditionSeriesValue"][];
+                };
+            };
+        };
+    };
+    fetch_eba_api_v1_eba_fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskLaunchResponse"];
+                };
+            };
+            /** @description Ein Abruf läuft bereits. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_eba_changes_api_v1_eba_changes_get: {
+        parameters: {
+            query?: {
+                /** @description Nur Änderungen ab diesem Tag */
+                since?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EbaEventSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_eba_participations_api_v1_eba_participations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EbaProcedureSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

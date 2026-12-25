@@ -33,6 +33,13 @@ KEY_PREFIX = "routine-lock:"
 # Celery's hard limit (celery_app: task_time_limit) — one run never takes longer.
 DEFAULT_TTL_SECONDS = 1800
 
+# Jobs with their own, longer time limit (the EBA read waits 30 s per page).
+_JOB_TTL_SECONDS = {"eba": 3300}
+
+
+def ttl_for(job: str) -> int:
+    return _JOB_TTL_SECONDS.get(job, DEFAULT_TTL_SECONDS)
+
 _RELEASE_SCRIPT = """
 if redis.call('get', KEYS[1]) == ARGV[1] then
     return redis.call('del', KEYS[1])
@@ -165,7 +172,7 @@ def reset_for_tests() -> None:
         store.clear()
 
 
-def acquire(job: str, ttl: int = DEFAULT_TTL_SECONDS) -> str:
+def acquire(job: str, ttl: int | None = None) -> str:
     """Take the lock of ``job`` and return its token.
 
     Raises :class:`JobAlreadyRunning` when another run holds it.
@@ -173,7 +180,7 @@ def acquire(job: str, ttl: int = DEFAULT_TTL_SECONDS) -> str:
     token = uuid.uuid4().hex
     value = _encode(token, datetime.now(timezone.utc))
     store = _get_store()
-    if store.set_nx(KEY_PREFIX + job, value, ttl):
+    if store.set_nx(KEY_PREFIX + job, value, ttl or ttl_for(job)):
         return token
     raise JobAlreadyRunning(job, held_since(job))
 

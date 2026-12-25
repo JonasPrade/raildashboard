@@ -289,6 +289,12 @@ export default function AdminOverviewPage() {
                     visible: canProgress,
                 },
                 {
+                    to: "/admin/eba-verfahren",
+                    title: "EBA-Verfahren",
+                    description: "Planfeststellungsverfahren des Eisenbahn-Bundesamts: Änderungen und laufende Beteiligungen",
+                    visible: canProgress,
+                },
+                {
                     to: "/admin/fulda-import",
                     title: "Fulda-Runde",
                     description: "Kleine Anfrage (PDF) per OCR+KI nach Leistungsphase auswerten",

@@ -12,6 +12,7 @@ from dashboard_backend.celery_app import celery_app
 from dashboard_backend.database import Session
 from dashboard_backend.models.routine_job_run import (
     JOB_BAUPORTAL,
+    JOB_EBA,
     JOB_PARLIAMENT,
     JOB_PROGRESS_RECOMPUTE,
 )
@@ -24,6 +25,11 @@ def _start(job: str) -> dict:
         return start_scheduled(db, job)
     finally:
         db.close()
+
+
+@celery_app.task
+def scheduled_eba() -> dict:
+    return _start(JOB_EBA)
 
 
 @celery_app.task

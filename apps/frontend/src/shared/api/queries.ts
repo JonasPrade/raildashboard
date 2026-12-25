@@ -116,6 +116,8 @@ export const queryKeys = {
     conditionImportCheck: (year: number) => ["condition-import", "check", year] as const,
     conditionImportClasses: ["condition-import", "classes"],
     projectBauportal: (projectId: number) => ["project-bauportal", projectId] as const,
+    ebaChanges: ["eba", "changes"],
+    ebaParticipations: ["eba", "participations"],
     bauportalEntries: ["bauportal-entries"],
     bauportalEntriesFor: (onlyUnconfirmed: boolean) => ["bauportal-entries", onlyUnconfirmed] as const,
     mediaEntries: ["media-entries"],
@@ -1553,6 +1555,31 @@ export function useVibEntry(entryId: number | null) {
 }
 
 // ---------------------------------------------------------------------------
+// EBA approval procedures (feature-eba-verfahren.md)
+export type EbaEvent = components["schemas"]["EbaEventSchema"];
+export type EbaProcedure = components["schemas"]["EbaProcedureSchema"];
+
+export function useEbaChanges() {
+    return useQuery({
+        queryKey: queryKeys.ebaChanges,
+        queryFn: () => api<EbaEvent[]>("/api/v1/eba/changes"),
+    });
+}
+
+export function useEbaParticipations() {
+    return useQuery({
+        queryKey: queryKeys.ebaParticipations,
+        queryFn: () => api<EbaProcedure[]>("/api/v1/eba/participations"),
+    });
+}
+
+/** Queues the read of beteiligung.bund.de; 409 while a run is going. */
+export function useFetchEba() {
+    return useMutation({
+        mutationFn: () => api<TaskLaunchResponse>("/api/v1/eba/fetch", { method: "POST" }),
+    });
+}
+
 // DB-Bauportal importer (#47)
 // ---------------------------------------------------------------------------
 

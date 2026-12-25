@@ -1,9 +1,9 @@
 # Feature: EBA-Planfeststellungsverfahren (nächtlicher Abruf, Änderungen, Archiv)
 
-**Status:** geplant. Von Jonas am 2026-12-25 beauftragt: Verknüpfung der Verfahren mit Projekten,
-nächtliches Verfolgen der Änderungen und Prüfung, ob die Unterlagen gesichert werden sollen.
-Dieses Dokument ist die Planung, es gibt noch keinen Code. Den Umfang des Archivs (A1) hat Jonas
-am selben Tag entschieden.
+**Status:** Stufe 1 (Abruf und Änderungsprotokoll) umgesetzt, Stufen 2 bis 4 offen. Von Jonas am
+2026-12-25 beauftragt: Verknüpfung der Verfahren mit Projekten, nächtliches Verfolgen der
+Änderungen und Prüfung, ob die Unterlagen gesichert werden sollen. Den Umfang des Archivs (A1) hat
+Jonas am selben Tag entschieden.
 
 ## Ziel
 
@@ -105,6 +105,20 @@ sind meist einzelne Anlagen (Bahnübergang, Brücke) ohne eigenes Projekt.
 3. Danach hält die `vorhaben_id` die Zuordnung. Neue Verfahren landen im Prüfstapel.
 
 Zugeordnet wird dem passenden PFA-Unterprojekt. Gibt es keines, dem Projekt selbst mit `is_partial`.
+
+### Stand Stufe 1
+
+Zuordnungen gibt es noch nicht. Deshalb werden die Einzelseiten so gelesen:
+
+- jede Nacht die Verfahren mit offener Beteiligung (Frist, Planunterlagen),
+- dazu alle, die in der Liste neu oder geändert sind.
+- Der erste Lauf liest nur die offenen Beteiligungen. Ein abgeschlossenes Verfahren bekommt seine
+  Dokumente und sein Ergebnis erst, wenn das Portal es als geändert meldet. Die Stufe 2 liest
+  zugeordnete Verfahren nach.
+- Unterlagen, die ohne Änderungsdatum verschwinden, fallen erst mit dem wöchentlichen Lesen
+  zugeordneter Verfahren auf (Stufe 2).
+- Eine Ablehnung ist nur am Dateinamen der Bekanntmachung erkennbar.
+- Code: `services/eba_portal.py` (Parser), `services/eba_sync.py` (Änderungen), `tasks/eba.py`.
 
 ## Wirkung auf den Planungsstand
 
