@@ -34,6 +34,8 @@ plant ihren Zeitplan.
 
 - Weitere Quellen. Haushalt, VIB, GVFG, Infraplan, Zustandsbericht, Fulda und Medien sind
   Dokumente mit Mensch im Loop, keine Routine.
+  *Ergänzt 2026-12-25 (Auftrag von Jonas):* Die Planfeststellungsverfahren des EBA kommen als
+  weiterer Routinejob dazu, geplant in `feature-eba-verfahren.md`.
 - Überlappungen neu berechnen (`recompute_all_overlaps_task`) und die Wahlkreis-
   Verschneidung (`rebuild_constituency_links`). Beide hängen an Ereignissen (Geometrie
   gespeichert, neue Wahl) und werden dort schon angestoßen, nicht an der Zeit.

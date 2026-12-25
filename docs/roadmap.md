@@ -269,6 +269,7 @@ Siehe: `docs/features/feature-new-project-wizard.md`
 - [ ] Kennzahlen Marktuntersuchungsbericht Bundesnetzagentur -> wichtigsten Entwicklungskennzahlen online stellen
 - [ ] Integration API Bauinfoportal zu Dashboard
 - [x] **Routine-Abrufe zeitgesteuert** — Abgeordnetenstand (wöchentlich), DB-Bauportal (täglich) und Neuberechnung des Planungsstands (wöchentlich) laufen über einen eigenen Compose-Dienst `scheduler` (Celery Beat) ohne Mensch und Agent; Laufnachweis und Badge in `/admin/system`, Knöpfe bleiben. See: `docs/features/feature-routine-abrufe.md`
+- [ ] **EBA-Planfeststellungsverfahren** — Nächtlicher Abruf aus beteiligung.bund.de, Zuordnung zu Projekten, Änderungsprotokoll, Quelle für die PF-Spur; Archiv der Unterlagen als Vorschlag. See: `docs/features/feature-eba-verfahren.md`
 - [ ] In the FinVe calculation show if the cost development is inside the normal price inflation
 - [ ] Integrate a feed for newsletter und updates from websites to roadmap.md
 ---
