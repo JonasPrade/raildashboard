@@ -20,6 +20,9 @@ MAX_SHRINK = 0.2
 
 # A procedure with open participation is read once per night.
 PARTICIPATION_REREAD = timedelta(hours=20)
+# Files can vanish without a new date in the list, so assigned procedures that
+# are not closed are read again once a week.
+ASSIGNED_REREAD = timedelta(days=7)
 
 _PLAN_CHANGE = re.compile(r"planänderung|planergänzung|änderungsbescheid", re.I)
 
@@ -97,8 +100,8 @@ def apply_list(db: Session, entries: list[eba_portal.ListEntry]) -> dict:
 
 
 def procedures_to_read(db: Session, now: datetime | None = None) -> list[eba.EbaProcedure]:
-    """Open participations first (their deadlines run), then pending changes;
-    never read before oldest."""
+    """Open participations first (their deadlines run), then pending changes,
+    then assigned procedures not read lately; never read before oldest."""
     now = now or datetime.utcnow()
     listed = db.query(eba.EbaProcedure).filter(eba.EbaProcedure.missing_since.is_(None)).all()
 
@@ -113,7 +116,19 @@ def procedures_to_read(db: Session, now: datetime | None = None) -> list[eba.Eba
     ]
     ids = {p.id for p in open_now}
     due = [p for p in listed if p.detail_due and p.id not in ids]
-    return sorted(open_now, key=age) + sorted(due, key=age)
+    ids.update(p.id for p in due)
+    assigned = {row for (row,) in db.query(eba.EbaProcedureProject.procedure_id).distinct()}
+    stale = [
+        p
+        for p in listed
+        if p.id in assigned
+        and p.id not in ids
+        and (
+            p.detail_checked_at is None
+            or (p.status_raw != eba.EBA_STATUS_CLOSED and now - p.detail_checked_at >= ASSIGNED_REREAD)
+        )
+    ]
+    return sorted(open_now, key=age) + sorted(due, key=age) + sorted(stale, key=age)
 
 
 def derive_outcome(documents) -> str | None:

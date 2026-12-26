@@ -65,8 +65,28 @@ class EbaProcedure(Base):
     # The list showed a change the detail pages have not been read for.
     detail_due: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
+    # A person or agent decided that no project of ours belongs to it.
+    no_project: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+
+    projects: Mapped[list["EbaProcedureProject"]] = relationship(back_populates="procedure", cascade="all, delete-orphan")
     documents: Mapped[list["EbaDocument"]] = relationship(back_populates="procedure", cascade="all, delete-orphan")
     events: Mapped[list["EbaProcedureEvent"]] = relationship(back_populates="procedure", cascade="all, delete-orphan")
+
+
+class EbaProcedureProject(Base):
+    """Assignment procedure ↔ project. Only confirmed rows are shown publicly."""
+
+    __tablename__ = "eba_procedure_project"
+
+    procedure_id: Mapped[int] = mapped_column(Integer, ForeignKey("eba_procedure.id", ondelete="CASCADE"), primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, ForeignKey("project.id", ondelete="CASCADE"), primary_key=True, index=True)
+    # "mcp" (proposed by an agent) or "ui" (set by a person in the admin page).
+    suggested_by: Mapped[str] = mapped_column(String(20), nullable=False)
+    confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # The procedure covers only a part of the project (e.g. one PFA).
+    is_partial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+
+    procedure: Mapped["EbaProcedure"] = relationship(back_populates="projects")
 
 
 class EbaDocument(Base):

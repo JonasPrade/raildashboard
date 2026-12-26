@@ -1,7 +1,8 @@
 """EBA approval procedures (feature-eba-verfahren.md), mounted under ``/eba``.
 
-All actions require ``progress.edit``: the change log, the open participations
-and the manual start of the nightly read.
+All actions require ``progress.edit``: the change log, the open participations,
+the assignment to projects and the manual start of the nightly read. The public
+read per project is ``GET /projects/{id}/eba``.
 """
 
 from __future__ import annotations
@@ -12,12 +13,21 @@ from fastapi import Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from dashboard_backend.core.security import require_permission
+from dashboard_backend.crud import eba as eba_crud
+from dashboard_backend.crud._importer_common import ProjectNotFoundError
 from dashboard_backend.database import get_db
 from dashboard_backend.models import eba
 from dashboard_backend.models.routine_job_run import JOB_EBA
 from dashboard_backend.models.users import User
 from dashboard_backend.routing.auth_router import AuthRouter
-from dashboard_backend.schemas.eba import EbaEventSchema, EbaProcedureSchema
+from dashboard_backend.schemas.eba import (
+    EbaAssignableSchema,
+    EbaEventSchema,
+    EbaLinkInput,
+    EbaProcedureInput,
+    EbaProcedureListSchema,
+    EbaProcedureSchema,
+)
 from dashboard_backend.schemas.tasks import TaskLaunchResponse
 from dashboard_backend.services import job_lock, routine_jobs
 
@@ -66,3 +76,54 @@ def list_eba_participations(db: Session = Depends(get_db)):
         .all()
     )
     return sorted(rows, key=lambda p: (p.objection_deadline or date.max, p.vorhaben_id))
+
+
+_NOT_FOUND = (eba_crud.ProcedureNotFoundError, ProjectNotFoundError)
+
+
+@router.get("/procedures", response_model=EbaProcedureListSchema, dependencies=[_require_edit])
+def list_eba_procedures(
+    view: eba_crud.View = Query("all"),
+    search: str | None = Query(None),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """Procedures with their assignments, newest first."""
+    return eba_crud.list_procedures(db, view=view, search=search, limit=limit, offset=offset)
+
+
+@router.put(
+    "/procedures/{vorhaben_id}/projects/{project_id}",
+    response_model=EbaAssignableSchema,
+    dependencies=[_require_edit],
+)
+def put_eba_link(vorhaben_id: str, project_id: int, body: EbaLinkInput, db: Session = Depends(get_db)):
+    """Assign a project, confirm the assignment or mark it as partial."""
+    try:
+        return eba_crud.set_link(
+            db, vorhaben_id, project_id, source="ui", confirmed=body.confirmed, is_partial=body.is_partial
+        )
+    except _NOT_FOUND as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/procedures/{vorhaben_id}/projects/{project_id}",
+    response_model=EbaAssignableSchema,
+    dependencies=[_require_edit],
+)
+def delete_eba_link(vorhaben_id: str, project_id: int, db: Session = Depends(get_db)):
+    try:
+        return eba_crud.delete_link(db, vorhaben_id, project_id, source="ui")
+    except _NOT_FOUND as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.patch("/procedures/{vorhaben_id}", response_model=EbaAssignableSchema, dependencies=[_require_edit])
+def patch_eba_procedure(vorhaben_id: str, body: EbaProcedureInput, db: Session = Depends(get_db)):
+    """Mark „kein Projekt" (drops the assignments) or take it back."""
+    try:
+        return eba_crud.set_no_project(db, vorhaben_id, body.no_project, source="ui")
+    except _NOT_FOUND as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

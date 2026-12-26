@@ -1,6 +1,7 @@
 # Feature: EBA-Planfeststellungsverfahren (nächtlicher Abruf, Änderungen, Archiv)
 
-**Status:** Stufe 1 (Abruf und Änderungsprotokoll) umgesetzt, Stufen 2 bis 4 offen. Von Jonas am
+**Status:** Stufe 1 (Abruf und Änderungsprotokoll) und Stufe 2 (Zuordnung) umgesetzt,
+Stufen 3 und 4 offen. Von Jonas am
 2026-12-25 beauftragt: Verknüpfung der Verfahren mit Projekten, nächtliches Verfolgen der
 Änderungen und Prüfung, ob die Unterlagen gesichert werden sollen. Den Umfang des Archivs (A1) hat
 Jonas am selben Tag entschieden.
@@ -119,6 +120,16 @@ Zuordnungen gibt es noch nicht. Deshalb werden die Einzelseiten so gelesen:
   zugeordneter Verfahren auf (Stufe 2).
 - Eine Ablehnung ist nur am Dateinamen der Bekanntmachung erkennbar.
 - Code: `services/eba_portal.py` (Parser), `services/eba_sync.py` (Änderungen), `tasks/eba.py`.
+
+### Stand Stufe 2
+
+- Vorschläge kommen nur über MCP (`propose_eba_assignment`, Skill `eba-zuordnung`); der Server
+  rechnet keine eigenen.
+- MCP schlägt vor, bestätigt aber nicht und ändert keine bestätigte Zuordnung. Eine auf der
+  Admin-Seite von Hand gewählte Zuordnung ist sofort bestätigt.
+- Zugeordnete, nicht abgeschlossene Verfahren werden wöchentlich nachgelesen; noch nie gelesene
+  zugeordnete Verfahren in der nächsten Nacht.
+- Code: `crud/eba.py`, `mcp/tools/eba.py`, Karte `EbaSection.tsx`.
 
 ## Wirkung auf den Planungsstand
 

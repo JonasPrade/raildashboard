@@ -30,6 +30,7 @@ import {
     useProject,
     useProjectBvwp,
     useProjectBauportal,
+    useProjectEba,
     useProjectGvfg,
     useProjectInfraplan,
     useSubprojects,
@@ -50,6 +51,7 @@ import { ArchiveBanner, ArchiveProjectModal } from "./ProjectArchive";
 import { ProjectRegister, type RegisterSection } from "./ProjectRegister";
 import FinveSection from "./components/FinveSection";
 import BauportalSection from "./components/BauportalSection";
+import EbaSection from "./components/EbaSection";
 import { bauportalLinkedEntries } from "./components/bauportalEntries";
 import GvfgSection from "./components/GvfgSection";
 import InfraplanSection from "./components/InfraplanSection";
@@ -172,6 +174,7 @@ export default function ProjectDetail() {
     const finveRef = useRef<HTMLDivElement>(null);
     const gvfgRef = useRef<HTMLDivElement>(null);
     const bauportalRef = useRef<HTMLDivElement>(null);
+    const ebaRef = useRef<HTMLDivElement>(null);
     const bvwpRef = useRef<HTMLDivElement>(null);
     const vibRef = useRef<HTMLDivElement>(null);
     const superiorRef = useRef<HTMLDivElement>(null);
@@ -191,6 +194,7 @@ export default function ProjectDetail() {
     const { data: gvfgEntries } = useProjectGvfg(projectId);
     const { data: infraplan } = useProjectInfraplan(projectId);
     const { data: bauportalEntries } = useProjectBauportal(projectId);
+    const { data: ebaProcedures } = useProjectEba(projectId);
     const { data: bvwpData } = useProjectBvwp(projectId);
 
     const mutation = useMutation({
@@ -440,6 +444,12 @@ export default function ProjectDetail() {
             label: "GVFG",
             ref: gvfgRef,
             visible: (gvfgEntries?.length ?? 0) > 0,
+        },
+        {
+            id: "eba",
+            label: "Planfeststellung (EBA)",
+            ref: ebaRef,
+            visible: (ebaProcedures?.length ?? 0) > 0,
         },
         {
             id: "bauportal",
@@ -795,6 +805,11 @@ export default function ProjectDetail() {
                 {/* GVFG-Bundesprogramm */}
                 <div ref={gvfgRef}>
                     <GvfgSection projectId={projectId} />
+                </div>
+
+                {/* EBA-Verfahren (nur mit bestätigter Zuordnung) */}
+                <div ref={ebaRef}>
+                    <EbaSection projectId={projectId} />
                 </div>
 
                 {/* DB-Bauportal (nur mit bestätigtem Eintrag samt Link) */}

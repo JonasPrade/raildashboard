@@ -6,6 +6,7 @@ from . import (
     changelog,
     condition,
     data_quality,
+    eba,
     finves,
     fulda,
     geometry,
@@ -41,6 +42,7 @@ def register_all(server: MCPServer) -> None:
     condition.register(server)
     vib.register(server)
     bauportal.register(server)
+    eba.register(server)
     media.register(server)
     parliament.register(server)
     system.register(server)

@@ -12,6 +12,7 @@ entries from **[Unreleased]** into a dated version section when cutting a versio
 ## [Unreleased]
 
 ### Added
+- **EBA approval procedures, stage 2: assignment to projects.** An agent proposes the project of a procedure (MCP `list_eba_procedures`, `get_eba_procedure`, `list_eba_changes`, `propose_eba_assignment`, skill `eba-zuordnung`), a person confirms on „EBA-Verfahren“. Confirmed procedures show on the project page and on parent projects (`GET /api/v1/projects/{id}/eba`); they do not change the planning state yet. Assigned, not closed procedures are read again weekly. Merging projects moves the assignments, archiving keeps them. Expand-only migration `20261225002`.
 - **EBA approval procedures, stage 1: nightly read and change log (`docs/features/feature-eba-verfahren.md`).** New routine job `eba` (daily 02:10) reads all Eisenbahn-Bundesamt procedures from beteiligung.bund.de, the pages of changed procedures and of open participations (30 s apart, at most 50 per night), and logs new procedures, status changes, objection deadlines, decisions and files that appear or vanish. New admin page „EBA-Verfahren“ (`progress.edit`) with the changes, open participations and „Jetzt abrufen“; API `/api/v1/eba/…`. Procedures are not linked to projects yet and do not change any planning state. Expand-only migration `20261225001`, no new setting, no `compose.yaml` change. The first run only records the current state.
 
 ### Fixed
