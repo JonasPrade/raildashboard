@@ -1,7 +1,8 @@
 # Feature: EBA-Planfeststellungsverfahren (nächtlicher Abruf, Änderungen, Archiv)
 
 **Status:** Stufe 1 (Abruf und Änderungsprotokoll) und Stufe 2 (Zuordnung) umgesetzt,
-Stufen 3 und 4 offen. Von Jonas am
+Stufe 4 (Archiv als Mischform) umgesetzt, aber bis zur Klärung von H1 und H2
+abgeschaltet, Stufe 3 offen. Von Jonas am
 2026-12-25 beauftragt: Verknüpfung der Verfahren mit Projekten, nächtliches Verfolgen der
 Änderungen und Prüfung, ob die Unterlagen gesichert werden sollen. Den Umfang des Archivs (A1) hat
 Jonas am selben Tag entschieden.
@@ -29,7 +30,7 @@ Beispiel: Beim Ausbau Lübeck–Schwerin (Projekt 1462) stand die Planfeststellu
 
 - Verfahren der Länder (z. B. nichtbundeseigene Bahnen, Straßen- und Stadtbahnen).
 - Benachrichtigung per Mail. Die Änderungsliste ist über Admin-Seite und MCP abrufbar.
-- Auswertung der Planunterlagen (OCR, Volltextsuche).
+- Texterkennung bei Scans und Volltextsuche über Planunterlagen.
 - Projektwebsites der DB. Mögliche zweite Stufe: changedetection.io meldet Änderungen per
   Webhook in dieselbe Hinweisliste.
 
@@ -154,7 +155,8 @@ Nur bestätigte Zuordnungen, nur die PF-Spur, Quelle `EBA`:
 - **Projektseite, Abschnitt Planungsstand:** Verfahren mit Status, Frist und Link zum Portal; bei
   Oberprojekten auch die der Unterprojekte. Öffentlich sichtbar.
 - **MCP:** Verfahren lesen, zuordnen, „Änderungen seit Datum“ (auch für den Newsletter). Kein Abruf
-  über MCP, wie bei den anderen Routinejobs.
+  der Verfahren über MCP, wie bei den anderen Routinejobs. Das Archivieren eines einzelnen Verfahrens
+  darf dagegen über MCP angestoßen werden (Stufe 4).
 - Schreiben mit dem Recht `progress.edit`.
 
 ## Archiv der Unterlagen
@@ -195,15 +197,48 @@ Planunterlagen nur für Projekte, für die ein Mensch das auswählt.
 | c) Nur Bekanntmachung und Beschluss | Kaum Aufwand, Planunterlagen sind nach der Auslegung weg. |
 | d) Kein Archiv | Nur Links, die ins Leere laufen können. |
 
+### A2: Speicherform (entschieden von Jonas am 2026-12-27)
+
+Große Planunterlagen werden als **Mischform** gespeichert: ein Skript auf dem Server zerlegt sie, ein
+LLM sieht sich über MCP die auffälligen Seiten an und korrigiert. Getestet an den Verfahren Horb,
+Neuwied und Lübeck–Schwerin: Der Erläuterungsbericht Neuwied braucht so 0,8 MB statt 2,0 MB
+(verkleinertes PDF: 1,0 MB); 514 von 7.132 Seiten hätten Ansehen gebraucht.
+
+| Teil | Form |
+|---|---|
+| Text und Tabellen | Markdown je Seite |
+| Abbildungen und Fotos | JPG (150 dpi, Qualität 75) mit kurzer Beschreibung |
+| Pläne (Großformat) | einzelne PDF-Seite, Rasterbilder auf 150 dpi verkleinert, Zeichnung bleibt Vektor |
+| Bekanntmachung und Beschluss | unverändert als Original |
+
+- **Auffällig** ist eine Seite mit Abbildung, ein Plan, eine Seite mit weniger als 200 Zeichen oder eine
+  Tabelle mit lückenhaftem Kopf.
+- Die Ausgangsdatei einer zerlegten Unterlage bleibt nur, bis alle auffälligen Seiten geprüft sind, und
+  wird dann gelöscht. Ohne Original ist eine zerlegte Unterlage kein Beweisstück mehr.
+- Ohne die Angabe, welche Dateien gewünscht sind, wird aus einer Planunterlage nur der
+  Erläuterungsbericht zerlegt. Welche Angaben das Dashboard aus den Unterlagen braucht, ist offen (O2);
+  weitere Dateien lassen sich je Verfahren wählen.
+- ZIP-Dateien werden nur zum Zerlegen gelesen und nicht aufbewahrt. Dateinamen aus dem ZIP werden nie
+  als Pfad verwendet, je Datei gilt eine Obergrenze für die entpackte Größe.
+
 ### Ablage
 
-- Unterordner `eba/` im Upload-Volume, Pfad per Env wie `INFRAPLAN_PDF_DIR`. `sha256` belegt, dass eine
-  Datei unverändert ist, und verhindert Dubletten. ZIP-Dateien werden nicht entpackt.
-- Obergrenze `EBA_ARCHIVE_MAX_GB`. Ist sie erreicht, wird nichts gelöscht, sondern der Lauf meldet es.
-- Das Upload-Volume liegt in der nächtlichen Borg-Sicherung und in den lokalen Sicherungen. Vor großen
-  Dateien ist zu entscheiden, ob `eba/planunterlagen` dort ausgenommen wird. Alternative ist die
-  Nextcloud als Ablage, mit eigenem Zugang und eigener Fehlerquelle.
+- Unterordner `eba/` im Upload-Volume (`EBA_ARCHIVE_DIR`). `sha256` belegt bei Originalen, dass eine
+  Datei unverändert ist.
+- Obergrenze `EBA_ARCHIVE_MAX_GB`, **Voreinstellung 0 = Archiv aus**. Eingeschaltet wird es erst, wenn
+  H1 und H2 geklärt sind. Ist die Grenze erreicht, wird nichts gelöscht, sondern der Auftrag meldet es.
+- Das Upload-Volume liegt in der nächtlichen Borg-Sicherung und in den lokalen Sicherungen.
 - Große Dateien lädt ein eigener Task, gestreamt auf die Platte und nicht innerhalb des Nachtlaufs.
+
+### Ablauf
+
+- Der Nachtlauf stößt für bestätigt zugeordnete Verfahren das Sichern von Bekanntmachung und Beschluss an.
+- Planunterlagen: MCP `archive_eba_documents` (oder später ein Knopf) für ein bestätigt zugeordnetes
+  Verfahren.
+- Prüfen: `get_eba_archive`, `get_eba_archive_page`, `correct_eba_archive_page`, Skill `eba-archiv`.
+- Lesen: nur angemeldet mit `progress.edit`, über MCP oder als ZIP über
+  `GET /api/v1/eba/procedures/{vorhaben_id}/archive`. Eine Oberfläche dafür fehlt noch.
+- Löschen: `DELETE /api/v1/eba/archive/{file_id}` entfernt eine Datei; sie wird nicht erneut geholt.
 
 ### Recht (eigene Einschätzung, keine Rechtsberatung)
 
@@ -229,10 +264,18 @@ Titel der offenen Issues.
 - Sonst kein Konflikt. Der VIB nennt das PFB-Datum, das Portal den Verfahrensstand. Auf der PF-Spur gilt
   der am weitesten fortgeschrittene glaubwürdige Stand, beide Quellen ergänzen sich also.
 
+## Prüfung auf Widersprüche zu Stufe 4 (2026-12-27)
+
+Mit A2 überholt und hier angepasst: „Auswertung der Planunterlagen nicht in scope“ (jetzt Text je Seite,
+weiter keine Volltextsuche), „ZIP-Dateien werden nicht entpackt“ und „Kein Abruf über MCP“ (gilt weiter
+für den Verfahrensabruf). Die Zugriffsregel (nur angemeldet, keine Volltextsuche wegen
+personenbezogener Daten) bleibt.
+
 ## Offene Punkte
 
 | # | Punkt | Empfehlung |
 |---|---|---|
+| O2 | Welche Angaben braucht das Dashboard aus den Unterlagen, und welche Dateien sollen je Verfahren ins Archiv? | Erläuterungsbericht, Bekanntmachung, Beschluss; Pläne auf Wunsch. |
 | O1 | Soll ein laufendes Verfahren auch die Hauptphase auf Genehmigungsplanung heben? | Zunächst nein, erst Datenqualität der PF-Spur ansehen. |
 | H1 | Freier Speicher auf dem Server und Größe des Borg-Ziels (`df -h`) | vor der Archiv-Stufe, durch Jonas |
 | H2 | Nutzungshinweise des Portals und Urheberrecht der internen Kopie | vor der Archiv-Stufe, durch Jonas |
@@ -242,7 +285,7 @@ Titel der offenen Issues.
 1. **Abruf und Änderungsprotokoll:** Tabellen, Parser mit gespeicherten Testseiten, Nachtjob, Admin-Liste.
 2. **Zuordnung:** Prüfstapel, MCP-Tools, Skill, Anzeige auf der Projektseite.
 3. **Planungsstand:** Quelle `EBA` auf der PF-Spur.
-4. **Archiv** im Umfang von A1, nach Klärung von H1 und H2.
+4. **Archiv** im Umfang von A1 in der Form von A2; eingeschaltet erst nach Klärung von H1 und H2.
 
 Stufe 1 bis 3 hängen nicht am Archiv.
 

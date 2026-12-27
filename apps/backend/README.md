@@ -747,6 +747,20 @@ is read in by an agent over MCP (`mcp/tools/condition.py`, skill
 
 Test fixture with every value of the 2025 report: `tests/fixtures/zustandsbericht_2025.json`.
 
+## EBA procedure archive
+
+Stage 4 of `docs/features/feature-eba-verfahren.md`, off unless `EBA_ARCHIVE_MAX_GB` > 0.
+Files live in `EBA_ARCHIVE_DIR` (default `/app/uploads/eba`, the shared upload volume).
+
+- `tasks.eba_archive.archive_eba_notices` runs after the nightly read and stores notices and
+  decisions of confirmed procedures as published.
+- `tasks.eba_archive.archive_eba_plans` splits the plan documents of one procedure (MCP
+  `archive_eba_documents`; without chosen files only the explanatory reports).
+- Flagged pages are reviewed over MCP (`get_eba_archive`, `get_eba_archive_page`,
+  `get_eba_archive_page_image`, `correct_eba_archive_page`, skill `eba-archiv`).
+- `GET /api/v1/eba/procedures/{vorhaben_id}/archive` (`progress.edit`) returns a ZIP.
+- `DELETE /api/v1/eba/archive/{file_id}` removes one file; it is not fetched again.
+
 ## Infraplan Import
 
 Yearly import of the federal **Infraplan** (five-year plan for the rail

@@ -23,7 +23,7 @@ from dashboard_backend.models.routine_job_run import (
     RUN_STATUS_SUCCESS,
     RoutineJobRun,
 )
-from dashboard_backend.services import eba_portal, eba_sync, job_lock
+from dashboard_backend.services import eba_archive, eba_portal, eba_sync, job_lock
 from dashboard_backend.services.routine_jobs import retry_note, retry_or_fail, will_retry
 
 logger = logging.getLogger(__name__)
@@ -148,6 +148,10 @@ def refresh_eba(self, user_id: int | None = None, lock_token: str | None = None,
         run.finished_at = datetime.utcnow()
         db.commit()
         job_lock.release(JOB_EBA, lock_token)
+        if eba_archive.enabled():
+            from dashboard_backend.tasks.eba_archive import archive_eba_notices
+
+            archive_eba_notices.delay()
         logger.info("EBA run %s: %s", run_id, stats)
         return {"run_id": run_id, **stats}
     finally:

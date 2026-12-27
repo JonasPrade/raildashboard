@@ -7,9 +7,13 @@ read per project is ``GET /projects/{id}/eba``.
 
 from __future__ import annotations
 
+import tempfile
 from datetime import date
+from pathlib import Path
 
 from fastapi import Depends, HTTPException, Query
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
 
 from dashboard_backend.core.security import require_permission
@@ -29,7 +33,7 @@ from dashboard_backend.schemas.eba import (
     EbaProcedureSchema,
 )
 from dashboard_backend.schemas.tasks import TaskLaunchResponse
-from dashboard_backend.services import job_lock, routine_jobs
+from dashboard_backend.services import eba_archive, job_lock, routine_jobs
 
 router = AuthRouter()
 
@@ -126,4 +130,44 @@ def patch_eba_procedure(vorhaben_id: str, body: EbaProcedureInput, db: Session =
     try:
         return eba_crud.set_no_project(db, vorhaben_id, body.no_project, source="ui")
     except _NOT_FOUND as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get(
+    "/procedures/{vorhaben_id}/archive",
+    response_class=FileResponse,
+    responses={404: {"description": "Nichts archiviert."}},
+    dependencies=[_require_edit],
+)
+def download_eba_archive(vorhaben_id: str, db: Session = Depends(get_db)):
+    """Everything archived for a procedure as one ZIP."""
+    try:
+        procedure = eba_crud.get_procedure(db, vorhaben_id)
+    except eba_crud.ProcedureNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    handle = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
+    handle.close()
+    target = Path(handle.name)
+    if not eba_archive.build_download(db, procedure, target):
+        target.unlink()
+        raise HTTPException(status_code=404, detail="Zu diesem Verfahren ist nichts archiviert.")
+    return FileResponse(
+        target,
+        media_type="application/zip",
+        filename=f"eba-{procedure.vorhaben_id}.zip",
+        background=BackgroundTask(target.unlink),
+    )
+
+
+@router.delete(
+    "/archive/{file_id}",
+    status_code=204,
+    responses={404: {"description": "Diese Datei gibt es nicht."}},
+    dependencies=[_require_edit],
+)
+def delete_eba_archive_file(file_id: int, db: Session = Depends(get_db)):
+    """Remove one archived file; it is not fetched again."""
+    try:
+        eba_archive.delete_file(db, file_id)
+    except eba_archive.ArchiveError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

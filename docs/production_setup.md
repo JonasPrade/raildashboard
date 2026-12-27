@@ -402,6 +402,7 @@ werden sie vom Worker (`docs/features/feature-routine-abrufe.md`):
 | Job | Termin (Europe/Berlin) | Laufnachweis |
 |---|---|---|
 | EBA-Verfahren von beteiligung.bund.de lesen, Änderungen protokollieren | täglich 02:10 (bis zu 30 min) | `routine_job_run` (`job = eba`) |
+| EBA-Archiv: Bekanntmachungen und Beschlüsse sichern (nur mit `EBA_ARCHIVE_MAX_GB` > 0) | nach dem Nachtlauf `eba`, höchstens 40 Dateien | `eba_document.archive_error` |
 | DB-Bauportal abrufen, danach geänderte Projekte neu berechnen | täglich 02:40 | `routine_job_run` (`job = bauportal`) |
 | Abgeordnetenstand (abgeordnetenwatch) | montags 02:50 | `parliament_import_run` (Auslöser „Zeitplan“) |
 | Planungsstand aller Projekte neu berechnen | täglich 03:10, nach jedem Deploy und nach Änderungen | `routine_job_run` (`job = progress_recompute`) |
