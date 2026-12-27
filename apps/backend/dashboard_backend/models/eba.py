@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dashboard_backend.models.base import Base
@@ -103,6 +103,10 @@ class EbaDocument(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
     missing_since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # File names inside a ZIP of plan documents, known after it was read once.
+    zip_members: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Why the last archive attempt failed.
+    archive_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     procedure: Mapped[EbaProcedure] = relationship(back_populates="documents")
 
@@ -118,3 +122,56 @@ class EbaProcedureEvent(Base):
     detected_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now(), index=True)
 
     procedure: Mapped[EbaProcedure] = relationship(back_populates="events", lazy="joined")
+
+
+ARCHIVE_ORIGINAL = "ORIGINAL"  # stored as published (notice, decision)
+ARCHIVE_SPLIT = "SPLIT"  # plan document split into pages
+ARCHIVE_DELETED = "DELETED"  # removed by a person; the row keeps it from being fetched again
+PAGE_TEXT = "TEXT"
+PAGE_PLAN = "PLAN"
+
+
+class EbaArchiveFile(Base):
+    """One archived PDF (feature-eba-verfahren.md, stage 4)."""
+
+    __tablename__ = "eba_archive_file"
+    __table_args__ = (UniqueConstraint("procedure_id", "source_url", "member", name="uq_eba_archive_file_source"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    procedure_id: Mapped[int] = mapped_column(Integer, ForeignKey("eba_procedure.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    # Name inside the ZIP, empty for a file published on its own.
+    member: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    filename: Mapped[str] = mapped_column(String(500), nullable=False)
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Folder below EBA_ARCHIVE_DIR and the bytes it holds.
+    folder: Mapped[str] = mapped_column(String(200), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # A split file keeps its source PDF until every flagged page is reviewed.
+    has_source: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    stored_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
+
+    procedure: Mapped[EbaProcedure] = relationship()
+    pages: Mapped[list["EbaArchivePage"]] = relationship(
+        back_populates="file", cascade="all, delete-orphan", order_by="EbaArchivePage.page_no"
+    )
+
+
+class EbaArchivePage(Base):
+    __tablename__ = "eba_archive_page"
+    __table_args__ = (UniqueConstraint("file_id", "page_no", name="uq_eba_archive_page"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_id: Mapped[int] = mapped_column(Integer, ForeignKey("eba_archive_file.id", ondelete="CASCADE"), nullable=False, index=True)
+    page_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    markdown: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # Why a person or agent should look: figure, plan, little_text, table.
+    flags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    # [{"file": "p006-1.jpg", "caption": "…"}]
+    figures: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    file: Mapped[EbaArchiveFile] = relationship(back_populates="pages")

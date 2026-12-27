@@ -18,6 +18,7 @@ celery_app = Celery(
         "dashboard_backend.tasks.project_overlap",
         "dashboard_backend.tasks.bauportal",
         "dashboard_backend.tasks.eba",
+        "dashboard_backend.tasks.eba_archive",
         "dashboard_backend.tasks.routine",
     ],
 )

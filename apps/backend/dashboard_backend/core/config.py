@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     # Uploaded InfraGO-Zustandsbericht PDFs (page text/images for the MCP import).
     # Same shared volume. CONDITION_PDF_DIR env var.
     condition_pdf_dir: str = "/app/uploads/zustandsbericht"
+    # Archive of EBA procedure documents, on the same shared volume. EBA_ARCHIVE_DIR
+    # env var. EBA_ARCHIVE_MAX_GB = 0 switches the archive off (default).
+    eba_archive_dir: str = "/app/uploads/eba"
+    eba_archive_max_gb: float = 0.0
     # LLM settings for optional VIB semantic extraction (OpenAI-compatible)
     # llm_base_url empty = feature disabled
     llm_base_url: str = ""

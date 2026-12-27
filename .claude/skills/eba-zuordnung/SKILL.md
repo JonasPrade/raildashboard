@@ -39,6 +39,16 @@ Recht: `progress.edit`.
 
 Legst du keine Projekte an: Fehlt eines, nenne es im Bericht.
 
+## Wann ein PFA ein eigenes Unterprojekt bekommt
+
+- **Unterprojekt**, wenn ein Projekt mehrere Planfeststellungsabschnitte mit eigenem
+  Verfahren hat. Dann **alle** PFA des Projekts anlegen, nicht nur die mit Verfahren, sonst
+  bestimmen wenige Abschnitte den angezeigten Stand des ganzen Projekts.
+- **Bündeln** im übergeordneten Abschnitt (`is_partial=true`) bei Planänderungen, einzelnen
+  Bauwerken, wasserrechtlichen Anträgen und Projekten mit nur einem Verfahren.
+- Fehlt ein Unterprojekt, das nach dieser Regel nötig ist, nenne es im Bericht. Angelegt
+  wird es erst, wenn der Nutzer das will.
+
 ## 3. Bericht
 
 - Anzahl vorgeschlagen, als „kein Projekt“ markiert, offen gelassen.
