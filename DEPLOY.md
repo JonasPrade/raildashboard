@@ -107,7 +107,9 @@ nur im lokalen Checkout.
   bricht ab.
 - **Images vor diesem Fix** (auch nach einem Rollback auf eine ältere SHA) haben kein
   `PYTHONPATH`: dann `docker compose exec -e PYTHONPATH=/app backend python scripts/<name>.py …`.
-  Erste SHA mit dem Fix: nach dem ersten Deploy hier eintragen.
+  Erste SHA auf `master` mit dem Fix: `6dd79017197529728e6c5985d4cc6fb725272ccc` (Merge von
+  PR 379); erstmals ausgerollt am 2026-12-03 mit `d194fb0720642982861cbccefc6652fab55343cb`.
+  Ein Rollback auf `6dd7901` oder neuer braucht den Zusatz nicht.
 
 | Zweck | Befehl (nach `cd /srv/raildashboard`) |
 |---|---|
